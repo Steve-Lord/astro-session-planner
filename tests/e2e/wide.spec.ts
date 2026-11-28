@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { forecastFixture, routeForecast, seedStorage } from './seed'
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).filter({ visible: true }).first().boundingBox())!

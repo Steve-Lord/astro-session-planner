@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { forecastFixture, routeForecast, seedStorage, seededState } from './seed'
 
 async function openNgc7000(page: Page, state: unknown = seededState()) {

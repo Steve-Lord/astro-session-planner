@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { blockForecast, seededState } from './seed'
 
 /** Seeds storage only when empty, so a reload keeps what the page saved. */

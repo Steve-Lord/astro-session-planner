@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { seedStorage, seededState } from './seed'
 import { aim, endCamera, setHidden, stubSensors, trackStates } from './sensors-stub'
 import { calibrationCandidates } from '../../src/lib/sweep/calibration'

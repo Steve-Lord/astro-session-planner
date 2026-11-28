@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { blockForecast, seededState } from './seed'
 
 test.beforeEach(({ page }) => blockForecast(page))
