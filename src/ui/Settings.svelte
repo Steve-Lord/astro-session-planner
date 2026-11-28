@@ -118,6 +118,12 @@
     <div><button type="button" onclick={resetDefaults}>Reset defaults</button></div>
   </section>
 
+  <section class="card" aria-label="Cloud forecast">
+    <h3>Cloud forecast</h3>
+    <label class="check"><input type="checkbox" bind:checked={appState.cloudForecast} /> Cloud forecast</label>
+    <p class="hint">Sends the site's position, rounded to about 1 km, to Open-Meteo for an hourly cloud forecast.</p>
+  </section>
+
   <section class="card" aria-label="Custom targets">
     <h3>Custom targets</h3>
     {#if appState.customTargets.length === 0}<p class="hint">None yet.</p>{/if}
@@ -181,6 +187,8 @@
   .def, .hint { color: var(--text-dim); font-size: 12px; }
   p.hint { margin: 0; font-size: 13px; }
   input, select { width: 100%; }
+  label.check { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; }
+  label.check input { min-height: 0; width: auto; }
   .targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .targets li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
   .banner.ok { background: #14261c; color: #8fc9a0; }

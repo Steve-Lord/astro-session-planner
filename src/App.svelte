@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { startAutoSave, ui } from './lib/store/state.svelte'
   import { startNight } from './lib/store/night.svelte'
+  import { startWeather } from './lib/store/weather.svelte'
   import Tonight from './ui/Tonight.svelte'
   import Sites from './ui/Sites.svelte'
   import SkyView from './ui/SkyView.svelte'
@@ -48,6 +49,7 @@
   onMount(() => {
     const stop = startAutoSave()
     const stopNight = startNight()
+    const stopWeather = startWeather()
     checkImport()
     const onHash = () => {
       if (checkImport()) return
@@ -59,6 +61,7 @@
       window.removeEventListener('hashchange', onHash)
       stop()
       stopNight()
+      stopWeather()
     }
   })
 </script>

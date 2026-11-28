@@ -258,3 +258,16 @@ describe('dismissed hints (I4)', () => {
     expect(importState(JSON.stringify({ ...defaultState(), dismissed: ['a', 2] })).dismissed).toEqual(['a']);
   });
 });
+
+describe('cloud forecast switch', () => {
+  it('cloudForecast defaults on and survives a round trip', () => {
+    expect(defaultState().cloudForecast).toBe(true);
+    const without: Record<string, unknown> = { ...defaultState() };
+    delete without.cloudForecast;
+    expect(importState(JSON.stringify(without)).cloudForecast).toBe(true);
+    expect(importState(JSON.stringify({ ...defaultState(), cloudForecast: false })).cloudForecast).toBe(false);
+    const st = new MemStorage();
+    saveState(st, { ...defaultState(), cloudForecast: false });
+    expect(loadState(st).state.cloudForecast).toBe(false);
+  });
+});

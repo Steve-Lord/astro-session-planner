@@ -2,6 +2,8 @@
   import { onMount, tick } from 'svelte'
   import { appState, loadError, ui } from '../lib/store/state.svelte'
   import { night } from '../lib/store/night.svelte'
+  import { weather } from '../lib/store/weather.svelte'
+  import { cloudStatus, windowCloud } from '../lib/weather/cloud'
   import { currentPlatform, needsInstallHint } from '../lib/platform'
   import { formatLocal } from '../lib/astro/time'
   import type { Gear, Site } from '../lib/types'
@@ -77,6 +79,20 @@
 
   function pct(x: number): number { return Math.round(x * 100) }
 
+  const cloudLine = $derived.by(() => {
+    if (!site || !appState.cloudForecast || !night.plan) return null
+    const f = weather.forecast
+    const line = cloudStatus({
+      forecast: f, failed: weather.failed, online: weather.online,
+      night: night.plan.darkWindow, now: Date.now(), timezone: site.timezone,
+    })
+    // "As of" only when at least one shown row carries a figure.
+    if (f && line?.startsWith('Cloud forecast as of') && !night.plan.entries.slice(0, shown).some((e) => windowCloud(f, e.best) !== null)) {
+      return 'Cloud forecast not available for this date'
+    }
+    return line
+  })
+
   const summary = $derived.by(() => {
     const plan = night.plan
     if (!plan || !site) return ''
@@ -142,6 +158,7 @@
       <p class="status" role="status">Planning…</p>
     {:else if night.plan}
       <p class="summary">{summary}</p>
+      {#if cloudLine}<p class="cloud-status" role="status">{cloudLine}</p>{/if}
       {#if !night.plan.darkWindow}
         <div class="banner warn" role="status">No usable darkness tonight (Sun never below −12°).</div>
       {:else if night.plan.noAstroDark}
@@ -152,7 +169,8 @@
       {:else}
         <ol class="entries">
           {#each night.plan.entries.slice(0, shown) as e, i (e.target.id)}
-            <TargetRow entry={e} rank={i + 1} timezone={site.timezone} date={night.date} />
+            <TargetRow entry={e} rank={i + 1} timezone={site.timezone} date={night.date}
+              cloud={weather.forecast ? windowCloud(weather.forecast, e.best) : null} />
           {/each}
         </ol>
         {#if night.plan.entries.length > shown}
@@ -177,6 +195,7 @@
   h2 { font-size: 16px; margin: 20px 0 6px; }
   h2.page { font-size: 18px; margin: 0 0 8px; }
   .summary { color: var(--text); margin: 12px 0 4px; }
+  .cloud-status { color: var(--text-dim); font-size: 13px; margin: 0 0 4px; }
   .status { color: var(--text-dim); }
   .entries { list-style: none; margin: 0 0 12px; padding: 0; }
 </style>

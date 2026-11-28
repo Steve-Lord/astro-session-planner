@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { seededState } from './seed'
+import { blockForecast, seededState } from './seed'
 
 /** Seeds storage only when empty, so a reload keeps what the page saved. */
 async function seedOnce(page: Page): Promise<void> {
@@ -9,6 +9,7 @@ async function seedOnce(page: Page): Promise<void> {
     id: 'zenith-test', names: ['Zenith test'], ra: 90, dec: 51.5, type: 'Neb', majArcmin: 60, minArcmin: 40,
     posAngle: null, mag: 6, surfBr: 20, emission: 'emission',
   })
+  await blockForecast(page)
   await page.addInitScript((json) => {
     if (!localStorage.getItem('asp:v1')) localStorage.setItem('asp:v1', json)
   }, JSON.stringify(state))

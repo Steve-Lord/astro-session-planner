@@ -2,28 +2,30 @@
   import type { PlanEntry } from '../lib/types'
   import { commonName } from '../lib/catalog/names'
   import { detailHash } from '../lib/detailHash'
+  import { cloudText, MOSTLY_CLOUDY } from '../lib/weather/cloud'
   import { fitText, hoursText, peakText, windowText } from './format'
 
-  let { entry, rank, timezone, date }: { entry: PlanEntry; rank: number; timezone: string; date: string } = $props()
+  let { entry, rank, timezone, date, cloud }: { entry: PlanEntry; rank: number; timezone: string; date: string; cloud: number | null } = $props()
 
   const t = $derived(entry.target)
   const common = $derived(commonName(t.names))
   const fit = $derived(fitText(entry.fit))
 </script>
 
-<li class="row">
+<li class="row" class:cloudy={cloud !== null && cloud >= MOSTLY_CLOUDY}>
   <span class="rank">{rank}.</span>
   <a class="main" href={detailHash(t.id, date)}>
     <div class="title"><strong>{t.names[0] ?? t.id}</strong>{#if common}{' '}<span class="common">{common}</span>{/if}</div>
     <div class="meta">
       {t.type} · {t.emission} · <span class="time">{windowText(entry, timezone)}</span> {hoursText(entry)} ·
-      {peakText(entry)}{#if fit} · <span class="fit">{fit}</span>{/if}
+      {peakText(entry)}{#if fit} · <span class="fit">{fit}</span>{/if}{#if cloud !== null} · <span class="cloud">{cloudText(cloud)}</span>{/if}
     </div>
   </a>
 </li>
 
 <style>
   .row { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .cloudy { opacity: 0.55; }
   .rank { color: var(--text-dim); min-width: 2em; text-align: right; }
   .main { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
   .title { overflow-wrap: anywhere; }

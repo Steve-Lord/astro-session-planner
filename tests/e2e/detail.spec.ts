@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { seedStorage, seededState } from './seed'
+import { forecastFixture, routeForecast, seedStorage, seededState } from './seed'
 
 async function openNgc7000(page: Page, state: unknown = seededState()) {
   await seedStorage(page, state)
@@ -185,5 +185,47 @@ test.describe('Target detail', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     await expect(page.getByLabel('Date').filter({ visible: true })).toHaveValue('2026-11-23')
+  })
+  test("the detail shows an hourly cloud band with the forecast's age", async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, (i) => (i * 7) % 100))
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    const band = page.getByRole('img', { name: 'Cloud' })
+    await expect(band).toBeVisible({ timeout: 60_000 })
+    expect(await band.locator('rect').count()).toBeGreaterThan(8)
+    await expect(page.getByText(/Cloud over the window: \d{1,3}%/)).toBeVisible()
+    await expect(page.getByText(/Cloud forecast as of/)).toBeVisible()
+    // The band shares the chart's x axis: viewBox 358 wide, plot from x=30 to x=350.
+    const chart = (await page.getByRole('img', { name: 'Altitude through the night' }).boundingBox())!
+    const rects = await band.locator('rect').evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right })))
+    const left = Math.min(...rects.map((r) => r.l))
+    const right = Math.max(...rects.map((r) => r.r))
+    expect(Math.abs(left - (chart.x + (30 / 358) * chart.width))).toBeLessThan(2)
+    expect(Math.abs(right - left - (320 / 358) * chart.width)).toBeLessThan(2)
+  })
+
+  test('the band has a track under the forecast, so a clear sky differs from no forecast', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, 0))
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    const band = page.getByRole('img', { name: 'Cloud' })
+    await expect(band).toBeVisible({ timeout: 60_000 })
+    await expect(band.locator('rect.track')).toHaveCount(1)
+    await expect(band.locator('title')).toHaveText('Hourly cloud cover, lighter is cloudier')
+  })
+
+  test('the caption rounds to 5 like the rows', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, 42))
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    await expect(page.getByText('Cloud over the window: 40%')).toBeVisible({ timeout: 60_000 })
+  })
+
+  test('no band without a forecast', async ({ page }) => {
+    await seedStorage(page)
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    await expect(page.getByRole('img', { name: 'Altitude through the night' })).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByRole('img', { name: 'Cloud' })).toHaveCount(0)
   })
 })
