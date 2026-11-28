@@ -4,7 +4,9 @@ A deep-sky astrophotography night planner: pick a site, see what is worth shooti
 
 ## Privacy
 
-Your sites, horizon profiles, gear and targets are stored only in your browser (local storage). The one thing sent anywhere is the cloud forecast: while the app is open, it asks [Open-Meteo](https://open-meteo.com/) for an hourly cloud forecast at the selected site's position, rounded to 2 decimal places (about 1 km), and nothing else about the site, gear or targets. The forecast is kept in your browser and refreshed when it is over an hour old. Turn **Cloud forecast** off in Settings and no request is made; the last forecast stays stored.
+Your sites, horizon profiles, gear and targets are stored only in your browser (local storage). Apart from a sky image (below), the one thing sent anywhere is the cloud forecast: while the app is open, it asks [Open-Meteo](https://open-meteo.com/) for an hourly cloud forecast at the selected site's position, rounded to 2 decimal places (about 1 km), and nothing else about the site, gear or targets. The forecast is kept in your browser and refreshed when it is over an hour old. Turn **Cloud forecast** off in Settings and no request is made; the last forecast stays stored.
+
+A sky image sends only the target's position and the image size to the [CDS hips2fits service](https://alasky.cds.unistra.fr/hips-image-services/hips2fits), and only when you tap **Show sky**.
 
 ## Tonight
 

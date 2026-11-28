@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 /** A complete valid AppState (storage key 'asp:v1'): one flat London site (Bortle 6) and the Seestar S50 Pro with dual-band. */
 export function seededState() {
@@ -52,10 +52,12 @@ export const SKY_JPEG = '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYd
 /**
  * Answers hips2fits requests with a tiny JPEG (or a 500 when `fail`), after `delayMs`.
  * Register after seedStorage's abort so it wins. Returns a live list of the request URLs it received.
+ * Routed on the page and on the context: once the service worker controls the page, the image request
+ * comes from the worker, which only context routes see (page routes never see it).
  */
 export async function routeSkyImage(page: Page, opts: { delayMs?: number; fail?: boolean } = {}): Promise<string[]> {
   const urls: string[] = []
-  await page.route(SKY_URLS, async (route) => {
+  const handler = async (route: Route) => {
     urls.push(route.request().url())
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs))
     const headers = { 'access-control-allow-origin': '*' }
@@ -64,7 +66,9 @@ export async function routeSkyImage(page: Page, opts: { delayMs?: number; fail?:
       : route.fulfill({ status: 200, headers, contentType: 'image/jpeg', body: Buffer.from(SKY_JPEG, 'base64') })
     // The page may have navigated or closed while the answer was delayed.
     await answer.catch(() => {})
-  })
+  }
+  await page.route(SKY_URLS, handler)
+  await page.context().route(SKY_URLS, handler)
   return urls
 }
 
