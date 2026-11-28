@@ -1,37 +1,9 @@
 <script lang="ts">
-  import type { FramePreview } from '../lib/gear/preview'
-  import { PANEL_OVERLAP_FACTOR } from '../lib/gear/fit'
+  import { previewGeometry, type FramePreview } from '../lib/gear/preview'
 
   let { preview, fitText }: { preview: FramePreview; fitText: string } = $props()
 
-  const VB_W = 358
-  const MAX_H = 220
-  const PAD = 6
-
-  const geom = $derived.by(() => {
-    const p = preview
-    const e = p.ellipse
-    // Unrotated, so a large object never spills out of the view.
-    const hx = e ? e.rx : 0
-    const hy = e ? e.ry : 0
-    const extW = Math.max(p.gridW, 2 * hx)
-    const extH = Math.max(p.gridH, 2 * hy)
-    const s = Math.min((VB_W - 2 * PAD) / extW, (MAX_H - 2 * PAD) / extH)
-    const h = extH * s + 2 * PAD
-    const cx = VB_W / 2
-    const cy = h / 2
-    const fw = p.frameW * s
-    const fh = p.frameH * s
-    const x0 = cx - (p.gridW * s) / 2
-    const y0 = cy - (p.gridH * s) / 2
-    const panels: { x: number; y: number }[] = []
-    for (let r = 0; r < p.rows; r++) {
-      for (let c = 0; c < p.cols; c++) {
-        panels.push({ x: x0 + c * PANEL_OVERLAP_FACTOR * fw, y: y0 + r * PANEL_OVERLAP_FACTOR * fh })
-      }
-    }
-    return { h, cx, cy, fw, fh, panels, s }
-  })
+  const geom = $derived(previewGeometry(preview))
 
   const caption = $derived(
     `${preview.ellipse === null ? 'size unknown' : fitText} · field ${Math.round(preview.frameW)}′×${Math.round(preview.frameH)}′` +
@@ -40,7 +12,7 @@
 </script>
 
 <figure class="frame-preview">
-  <svg viewBox="0 0 {VB_W} {geom.h.toFixed(1)}" role="img" aria-label="Frame preview">
+  <svg viewBox="0 0 {geom.vbW} {geom.h.toFixed(1)}" role="img" aria-label="Frame preview">
     {#each geom.panels as p, i (i)}
       <rect class="panel" x={p.x} y={p.y} width={geom.fw} height={geom.fh} />
     {/each}
