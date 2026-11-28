@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
-import { seededState } from './seed'
+import { blockForecast, seededState } from './seed'
+
+test.beforeEach(({ page }) => blockForecast(page))
 
 test('app shell renders with PWA manifest', async ({ page }) => {
   await page.goto('/')

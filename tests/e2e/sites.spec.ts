@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { seedStorage } from './seed'
+import { blockForecast, seedStorage } from './seed'
 
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('asp:v1') ?? 'null'))
 
@@ -16,6 +16,8 @@ async function entryCount(page: Page): Promise<number> {
 }
 
 test.describe('Sites, horizon, settings', () => {
+  test.beforeEach(({ page }) => blockForecast(page))
+
   test('creating a site makes it appear in the Tonight picker', async ({ page }) => {
     await page.goto('/?date=2026-11-22#sites')
     await page.getByRole('button', { name: 'Add site' }).click()

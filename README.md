@@ -4,7 +4,7 @@ A deep-sky astrophotography night planner: pick a site, see what is worth shooti
 
 ## Privacy
 
-Your site location and horizon profile are stored only in your browser (local storage) and never leave your device. The only thing that would ever be sent anywhere is a weather lookup (a later feature), and that would send coordinates rounded to a coarse precision, nothing else.
+Your sites, horizon profiles, gear and targets are stored only in your browser (local storage). The one thing sent anywhere is the cloud forecast: while the app is open, it asks [Open-Meteo](https://open-meteo.com/) for an hourly cloud forecast at the selected site's position, rounded to 2 decimal places (about 1 km), and nothing else about the site, gear or targets. The answer is cached in your browser for an hour. Turn **Cloud forecast** off in Settings and no request is made.
 
 ## Tonight
 

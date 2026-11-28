@@ -13,6 +13,8 @@ export interface AppState {
   customTargets: Target[];
   /** Ids of one-time hints the user has dismissed (e.g. 'ios-install', 'backup-after-horizon'). */
   dismissed: string[];
+  /** The Settings switch: fetch and show an Open-Meteo cloud forecast. */
+  cloudForecast: boolean;
 }
 
 export const STORAGE_KEY = 'asp:v1';
@@ -30,6 +32,7 @@ export function defaultState(): AppState {
     selectedFilterId: DEFAULT_FILTER_ID,
     customTargets: [],
     dismissed: [],
+    cloudForecast: true,
   };
 }
 
@@ -181,6 +184,7 @@ function parseState(raw: unknown): AppState {
     selectedFilterId: selFilter,
     customTargets: raw.customTargets as Target[],
     dismissed,
+    cloudForecast: raw.cloudForecast !== false,
   };
 }
 
