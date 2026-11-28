@@ -11,6 +11,7 @@ describe('skyImageCaching', () => {
     expect(skyImageCaching.handler).toBe('CacheFirst');
     expect(skyImageCaching.options.cacheName).toBe('sky-images');
     expect(skyImageCaching.options.expiration.maxEntries).toBe(300);
-    expect(skyImageCaching.options.cacheableResponse.statuses).toEqual([200]);
+    expect(skyImageCaching.options.expiration).toEqual({ maxEntries: 300, purgeOnQuotaError: true });
+    expect(skyImageCaching.options.cacheableResponse).toEqual({ statuses: [200], headers: { 'content-type': 'image/jpeg' } });
   });
 });

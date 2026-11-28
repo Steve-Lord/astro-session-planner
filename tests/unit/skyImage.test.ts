@@ -50,7 +50,7 @@ describe('loadSkyImage', () => {
     const fetch = vi.fn(async () => jpeg());
     const r = await loadSkyImage('https://x/y', { fetch, online: () => true, createObjectURL: () => 'blob:x' });
     expect(r).toEqual({ ok: true, blobUrl: 'blob:x' });
-    expect(fetch).toHaveBeenCalledWith('https://x/y', { mode: 'cors' });
+    expect(fetch).toHaveBeenCalledWith('https://x/y', { mode: 'cors', signal: expect.any(AbortSignal) });
   });
 
   it('reports failed on 500 or a non-image body', async () => {
@@ -69,6 +69,26 @@ describe('loadSkyImage', () => {
     const createObjectURL = () => 'blob:x';
     expect(await loadSkyImage('u', { fetch, online: () => false, createObjectURL })).toEqual({ ok: false, reason: 'offline' });
     expect(await loadSkyImage('u', { fetch, online: () => true, createObjectURL })).toEqual({ ok: false, reason: 'failed' });
+  });
+});
+
+describe('loadSkyImage timeout', () => {
+  it('maps a stalled fetch to failed, even when online or offline-less', async () => {
+    const fetch = ((_u: string, init?: RequestInit) =>
+      new Promise((_res, rej) => {
+        init?.signal?.addEventListener('abort', () => rej(init.signal!.reason));
+      })) as unknown as typeof globalThis.fetch;
+    const r = await loadSkyImage('u', { fetch, online: () => true, createObjectURL: () => 'b', timeoutMs: 20 });
+    expect(r).toEqual({ ok: false, reason: 'failed' });
+  });
+  it('gives fetch a signal by default', async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetch = (async (_u: string, init?: RequestInit) => {
+      signal = init?.signal;
+      return new Response('', { status: 500 });
+    }) as unknown as typeof globalThis.fetch;
+    await loadSkyImage('u', { fetch });
+    expect(signal).toBeInstanceOf(AbortSignal);
   });
 });
 

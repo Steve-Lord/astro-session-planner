@@ -5,7 +5,8 @@ export const skyImageCaching = {
   handler: 'CacheFirst' as const,
   options: {
     cacheName: 'sky-images',
-    expiration: { maxEntries: 300 },
-    cacheableResponse: { statuses: [200] },
+    expiration: { maxEntries: 300, purgeOnQuotaError: true },
+    // The content-type header keeps a 200 non-image from ever sticking in the cache.
+    cacheableResponse: { statuses: [200], headers: { 'content-type': 'image/jpeg' } },
   },
 };

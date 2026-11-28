@@ -62,6 +62,19 @@ test.describe('Sky image', () => {
     await expect(svg(page).locator('image')).toHaveCount(0)
   })
 
+  test('a stalled load times out and the button returns', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __SKY_TIMEOUT_MS: number }).__SKY_TIMEOUT_MS = 1500 })
+    await seedStorage(page)
+    await routeSkyImage(page, { delayMs: 15_000 })
+    await page.goto(NGC7000)
+    await expect(svg(page)).toBeVisible({ timeout: 60_000 })
+    await showSky(page).click()
+    await expect(page.getByRole('button', { name: 'Loading…' })).toBeDisabled()
+    await expect(page.getByText("Sky image couldn't be loaded")).toBeVisible({ timeout: 8000 })
+    await expect(showSky(page)).toBeEnabled()
+    await expect(svg(page).locator('image')).toHaveCount(0)
+  })
+
   test('offline and never opened', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }))
     await open(page)
@@ -118,6 +131,33 @@ test.describe('Sky image', () => {
     })
     expect(order.length).toBe(panelsBefore)
     expect(order.every(Boolean)).toBe(true)
+  })
+
+  test('outlines turn accent and clear while the sky shows', async ({ page }) => {
+    await seedStorage(page)
+    await routeSkyImage(page)
+    await page.goto(M31)
+    await expect(svg(page)).toBeVisible({ timeout: 60_000 })
+    const panel = svg(page).locator('rect.panel').first()
+    const style = () => panel.evaluate((el) => {
+      const c = getComputedStyle(el)
+      const probe = document.createElement('span')
+      probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--accent-text')
+      document.body.appendChild(probe)
+      const accent = getComputedStyle(probe).color
+      probe.remove()
+      return { fill: c.fill, stroke: c.stroke, strokeWidth: c.strokeWidth, accent }
+    })
+    const before = await style()
+    expect(before.fill).not.toBe('none')
+    await showSky(page).click()
+    await expect(svg(page).locator('image')).toHaveCount(1)
+    const shown = await style()
+    expect(shown.fill).toBe('none')
+    expect(shown.stroke).toBe(shown.accent)
+    expect(parseFloat(shown.strokeWidth)).toBeCloseTo(1.6, 1)
+    await page.getByRole('button', { name: 'Hide sky' }).click()
+    expect((await style()).fill).toBe(before.fill)
   })
 
   test('huge fields get no button', async ({ page }) => {

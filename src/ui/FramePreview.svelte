@@ -45,7 +45,7 @@
     if (url === null || sky === 'loading') return
     sky = 'loading'
     message = null
-    const result = await loadSkyImage(url)
+    const result = await loadSkyImage(url, { timeoutMs: (window as unknown as { __SKY_TIMEOUT_MS?: number }).__SKY_TIMEOUT_MS })
     if (destroyed || gen !== generation || url !== requestUrl) {
       // A late answer for a target or gear no longer shown.
       if (result.ok) releaseSkyImage(result.blobUrl)
@@ -80,11 +80,11 @@
       <image href={blobUrl} x="0" y="0" width={geom.vbW} height={geom.h} preserveAspectRatio="none" />
     {/if}
     {#each geom.panels as p, i (i)}
-      <rect class="panel" x={p.x} y={p.y} width={geom.fw} height={geom.fh} />
+      <rect class="panel" class:over-sky={sky === 'shown'} x={p.x} y={p.y} width={geom.fw} height={geom.fh} />
     {/each}
     {#if geom.panels.length > 1}
       {#each geom.panels as p, i (i)}
-        <text class="panel-no" x={p.x + 6} y={p.y + 16}>{i + 1}</text>
+        <text class="panel-no" class:over-sky={sky === 'shown'} x={p.x + 6} y={p.y + 16}>{i + 1}</text>
       {/each}
     {/if}
     {#if preview.ellipse && sky !== 'shown'}
@@ -108,6 +108,8 @@
   figure { margin: 0 0 12px; }
   svg { display: block; width: 100%; max-width: 560px; height: auto; }
   .panel { fill: rgba(255, 255, 255, 0.09); stroke: #9aa0ae; stroke-width: 1.2; }
+  .panel.over-sky { fill: none; stroke: var(--accent-text); stroke-width: 1.6; }
+  .panel-no.over-sky { fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
   .panel-no { fill: #c9cdd6; font-size: 13px; font-weight: 600; }
   .object { fill: rgba(181, 71, 58, 0.18); stroke: var(--accent-text); stroke-width: 1.6; }
   .caption { margin: 4px 0 0; font-size: 13px; color: var(--text-dim); }
