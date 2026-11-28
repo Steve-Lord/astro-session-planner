@@ -33,3 +33,28 @@ export function skyImageRequest(
   });
   return { url: `${SKY_ENDPOINT}?${q.toString()}`, fovDeg, widthPx: SKY_WIDTH_PX, heightPx };
 }
+
+export type SkyImageResult = { ok: true; blobUrl: string } | { ok: false; reason: 'offline' | 'failed' };
+
+/** Fetches a sky image into a blob URL (the service worker answers repeat requests from its cache). Never throws. */
+export async function loadSkyImage(
+  url: string,
+  deps: { fetch?: typeof fetch; online?: () => boolean; createObjectURL?: (b: Blob) => string } = {},
+): Promise<SkyImageResult> {
+  const doFetch = deps.fetch ?? ((u, i) => fetch(u, i));
+  const online = deps.online ?? (() => navigator.onLine);
+  const create = deps.createObjectURL ?? ((b) => URL.createObjectURL(b));
+  try {
+    const res = await doFetch(url, { mode: 'cors' });
+    if (!res.ok) return { ok: false, reason: 'failed' };
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return { ok: false, reason: 'failed' };
+    return { ok: true, blobUrl: create(blob) };
+  } catch {
+    return { ok: false, reason: online() ? 'failed' : 'offline' };
+  }
+}
+
+export function releaseSkyImage(blobUrl: string | null, revoke: (u: string) => void = (u) => URL.revokeObjectURL(u)): void {
+  if (blobUrl) revoke(blobUrl);
+}

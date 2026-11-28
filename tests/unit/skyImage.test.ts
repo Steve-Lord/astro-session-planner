@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SEESTAR_S50_PRO, frameFit } from '../../src/lib/gear/fit';
 import { framePreview, previewGeometry } from '../../src/lib/gear/preview';
-import { SKY_ENDPOINT, skyImageRequest } from '../../src/lib/sky/skyImage';
+import { SKY_ENDPOINT, loadSkyImage, releaseSkyImage, skyImageRequest } from '../../src/lib/sky/skyImage';
 import type { Target } from '../../src/lib/types';
 
 describe('skyImageRequest', () => {
@@ -40,5 +40,45 @@ describe('skyImageRequest', () => {
     expect(r.fovDeg).toBeGreaterThan(2.4);
     expect(r.fovDeg).toBeLessThan(2.6);
     expect(r.heightPx % 8).toBe(0);
+  });
+});
+
+describe('loadSkyImage', () => {
+  const jpeg = () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
+
+  it('returns a blob URL on 200 image/jpeg', async () => {
+    const fetch = vi.fn(async () => jpeg());
+    const r = await loadSkyImage('https://x/y', { fetch, online: () => true, createObjectURL: () => 'blob:x' });
+    expect(r).toEqual({ ok: true, blobUrl: 'blob:x' });
+    expect(fetch).toHaveBeenCalledWith('https://x/y', { mode: 'cors' });
+  });
+
+  it('reports failed on 500 or a non-image body', async () => {
+    const base = { online: () => true, createObjectURL: () => 'blob:x' };
+    const r500 = await loadSkyImage('u', { ...base, fetch: async () => new Response('', { status: 500 }) });
+    expect(r500).toEqual({ ok: false, reason: 'failed' });
+    const html = await loadSkyImage('u', {
+      ...base,
+      fetch: async () => new Response(new Blob(['<p>'], { type: 'text/html' }), { status: 200 }),
+    });
+    expect(html).toEqual({ ok: false, reason: 'failed' });
+  });
+
+  it('reports offline when fetch throws and offline, failed when online', async () => {
+    const fetch = async () => { throw new TypeError('network'); };
+    const createObjectURL = () => 'blob:x';
+    expect(await loadSkyImage('u', { fetch, online: () => false, createObjectURL })).toEqual({ ok: false, reason: 'offline' });
+    expect(await loadSkyImage('u', { fetch, online: () => true, createObjectURL })).toEqual({ ok: false, reason: 'failed' });
+  });
+});
+
+describe('releaseSkyImage', () => {
+  it('revokes the blob URL, and ignores null', () => {
+    const revoke = vi.fn();
+    releaseSkyImage('blob:x', revoke);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledWith('blob:x');
+    releaseSkyImage(null, revoke);
+    expect(revoke).toHaveBeenCalledTimes(1);
   });
 });

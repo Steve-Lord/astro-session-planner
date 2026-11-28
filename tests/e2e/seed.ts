@@ -38,10 +38,34 @@ export async function seedStorage(page: Page, state: unknown = seededState()): P
 }
 
 const FORECAST_URLS = 'https://api.open-meteo.com/**'
+const SKY_URLS = 'https://alasky.cds.unistra.fr/**'
 
-/** Aborts every Open-Meteo request, so no test reaches the network. A later routeForecast() takes precedence. */
+/** Aborts every Open-Meteo and hips2fits request, so no test reaches the network. A later routeForecast()/routeSkyImage() takes precedence. */
 export async function blockForecast(page: Page): Promise<void> {
   await page.route(FORECAST_URLS, (r) => r.abort())
+  await page.route(SKY_URLS, (r) => r.abort())
+}
+
+/** A valid 8x8 JPEG, base64. */
+export const SKY_JPEG = '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAACKADAAQAAAABAAAACAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgACAAIAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A+Z6KKKAP/9k='
+
+/**
+ * Answers hips2fits requests with a tiny JPEG (or a 500 when `fail`), after `delayMs`.
+ * Register after seedStorage's abort so it wins. Returns a live list of the request URLs it received.
+ */
+export async function routeSkyImage(page: Page, opts: { delayMs?: number; fail?: boolean } = {}): Promise<string[]> {
+  const urls: string[] = []
+  await page.route(SKY_URLS, async (route) => {
+    urls.push(route.request().url())
+    if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs))
+    const headers = { 'access-control-allow-origin': '*' }
+    const answer = opts.fail
+      ? route.fulfill({ status: 500, headers, body: 'error' })
+      : route.fulfill({ status: 200, headers, contentType: 'image/jpeg', body: Buffer.from(SKY_JPEG, 'base64') })
+    // The page may have navigated or closed while the answer was delayed.
+    await answer.catch(() => {})
+  })
+  return urls
 }
 
 /** An Open-Meteo hourly cloud_cover response: `hours` hours from `startIso`, cover fixed or per hour index. */
