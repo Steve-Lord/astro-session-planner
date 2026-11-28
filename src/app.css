@@ -11,6 +11,7 @@
   --warn-text: #cfa95a;
   --err-bg: #2a1214;
   --err-text: #d98a8a;
+  --cloud: #aab0bd;
   color-scheme: dark;
   /* Page column: phone-first, wider on a desktop window. */
   --page-max: 760px;

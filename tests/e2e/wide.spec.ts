@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { seedStorage } from './seed'
+import { forecastFixture, routeForecast, seedStorage } from './seed'
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).filter({ visible: true }).first().boundingBox())!
 
@@ -34,9 +34,11 @@ test.describe('Wide windows (Mac browser)', () => {
 
   test('Tonight uses the width and keeps each row on one line', async ({ page }) => {
     await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, 40))
     await page.goto('/?date=2026-11-22')
     const row = page.locator('ol.entries > li').first()
     await expect(row).toBeVisible({ timeout: 60_000 })
+    await expect(row).toContainText('☁')
     expect((await page.locator('main').filter({ visible: true }).boundingBox())!.width).toBeGreaterThan(1000)
     expect((await row.boundingBox())!.height).toBeLessThan(50)
   })

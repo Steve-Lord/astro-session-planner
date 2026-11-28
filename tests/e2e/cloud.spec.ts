@@ -171,6 +171,57 @@ test.describe('Cloud forecast', () => {
     await expect(rows(page).filter({ hasNotText: '☁' }).first()).toBeVisible()
   })
 
+  test('the status line does not say "as of" when no row has a figure', async ({ page }) => {
+    await seedStorage(page)
+    // Ends 2026-11-22T19:00Z, just after the dark window starts: overlaps the night, covers no best window.
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 43, 40))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveText('Cloud forecast not available for this date')
+    await expect(page.locator('ol.entries')).not.toContainText('☁')
+  })
+
+  test('a hung request times out and counts as a failure', async ({ page }) => {
+    await seedStorage(page)
+    await page.addInitScript(() => {
+      const real = AbortSignal.timeout.bind(AbortSignal)
+      AbortSignal.timeout = () => real(300)
+    })
+    await page.route('https://api.open-meteo.com/**', () => {}) // never answers
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveText('Cloud forecast unavailable')
+  })
+
+  test('a newer in-memory forecast is not replaced by an older stored one', async ({ page }) => {
+    await seedStorage(page)
+    const body = forecastFixture('2026-11-21T00:00:00Z', 96, 40) as { hourly: { time: number[]; cloud_cover: number[] } }
+    const old = {
+      fetchedAt: Date.now() - 2 * 3_600_000, lat: 51.5, lon: -0.13,
+      times: body.hourly.time.map((t) => t * 1000), cover: body.hourly.cloud_cover,
+    }
+    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [cacheKey(51.5, -0.13), JSON.stringify(old)])
+    // Writing the forecast to storage fails (quota), so only memory holds the new one.
+    await page.addInitScript(() => {
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k: string, v: string) {
+        if (k.startsWith('asp:cloud:')) throw new DOMException('full', 'QuotaExceededError')
+        return set.call(this, k, v)
+      }
+    })
+    await routeForecast(page, fixture(60))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toContainText('☁ 60%', { timeout: 60_000 })
+    const vis = (state: string) => page.evaluate((s) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+    // Hidden pages do not fetch, so the effect re-reads storage and must keep the newer in-memory forecast.
+    await vis('hidden')
+    await page.waitForTimeout(500)
+    await expect(rows(page).first()).toContainText('☁ 60%')
+  })
+
   test.describe('phone', () => {
     test.use({ viewport: { width: 390, height: 844 } })
     test('no horizontal scroll at 390 px with figures', async ({ page }) => {
@@ -179,6 +230,22 @@ test.describe('Cloud forecast', () => {
       await page.goto('/?date=2026-11-22')
       await expect(rows(page).first()).toContainText('☁')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    })
+
+    test('a row with a figure is no taller than without a forecast', async ({ page, browser }) => {
+      await seedStorage(page)
+      await page.goto('/?date=2026-11-22')
+      await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+      const without = (await rows(page).first().boundingBox())!.height
+
+      const withPage = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+      await seedStorage(withPage)
+      await routeForecast(withPage, fixture(40))
+      await withPage.goto('/?date=2026-11-22')
+      await expect(rows(withPage).first()).toContainText('☁')
+      const withFigure = (await rows(withPage).first().boundingBox())!.height
+      await withPage.context().close()
+      expect(withFigure).toBeLessThanOrEqual(without)
     })
   })
 })

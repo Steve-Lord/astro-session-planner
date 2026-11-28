@@ -205,6 +205,23 @@ test.describe('Target detail', () => {
     expect(Math.abs(right - left - (320 / 358) * chart.width)).toBeLessThan(2)
   })
 
+  test('the band has a track under the forecast, so a clear sky differs from no forecast', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, 0))
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    const band = page.getByRole('img', { name: 'Cloud' })
+    await expect(band).toBeVisible({ timeout: 60_000 })
+    await expect(band.locator('rect.track')).toHaveCount(1)
+    await expect(band.locator('title')).toHaveText('Hourly cloud cover, lighter is cloudier')
+  })
+
+  test('the caption rounds to 5 like the rows', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 120, 42))
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    await expect(page.getByText('Cloud over the window: 40%')).toBeVisible({ timeout: 60_000 })
+  })
+
   test('no band without a forecast', async ({ page }) => {
     await seedStorage(page)
     await page.goto('/#target=NGC7000&date=2026-11-22')

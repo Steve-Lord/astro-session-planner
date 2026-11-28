@@ -79,14 +79,19 @@
 
   function pct(x: number): number { return Math.round(x * 100) }
 
-  const cloudLine = $derived(
-    site && appState.cloudForecast && night.plan
-      ? cloudStatus({
-          forecast: weather.forecast, failed: weather.failed, online: weather.online,
-          night: night.plan.darkWindow, now: Date.now(), timezone: site.timezone,
-        })
-      : null,
-  )
+  const cloudLine = $derived.by(() => {
+    if (!site || !appState.cloudForecast || !night.plan) return null
+    const f = weather.forecast
+    const line = cloudStatus({
+      forecast: f, failed: weather.failed, online: weather.online,
+      night: night.plan.darkWindow, now: Date.now(), timezone: site.timezone,
+    })
+    // "As of" only when at least one shown row carries a figure.
+    if (f && line?.startsWith('Cloud forecast as of') && !night.plan.entries.slice(0, shown).some((e) => windowCloud(f, e.best) !== null)) {
+      return 'Cloud forecast not available for this date'
+    }
+    return line
+  })
 
   const summary = $derived.by(() => {
     const plan = night.plan

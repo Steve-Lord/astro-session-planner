@@ -66,8 +66,13 @@ export function windowCloud(f: CloudForecast, w: TimeWindow): number | null {
   return total > 0 ? sum / total : null
 }
 
+/** Cloud percentage rounded to the nearest 5, as shown everywhere. */
+export function roundCloud(pct: number): number {
+  return Math.round(pct / 5) * 5
+}
+
 export function cloudText(pct: number): string {
-  return `☁ ${Math.round(pct / 5) * 5}%`
+  return `☁ ${roundCloud(pct)}%`
 }
 
 export function cacheKey(lat: number, lon: number): string {

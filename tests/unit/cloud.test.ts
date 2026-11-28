@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cacheKey, cloudStatus, cloudText, forecastUrl, loadCached, parseForecast, saveCached, windowCloud,
+  cacheKey, cloudStatus, cloudText, roundCloud, forecastUrl, loadCached, parseForecast, saveCached, windowCloud,
   type CloudForecast,
 } from '../../src/lib/weather/cloud'
 
@@ -44,6 +44,14 @@ describe('windowCloud', () => {
   })
   it('is null for a zero-length window', () => {
     expect(windowCloud(f, { start: at(1), end: at(1) })).toBeNull()
+  })
+})
+
+describe('roundCloud', () => {
+  it('rounds to the nearest 5', () => {
+    expect(roundCloud(42)).toBe(40)
+    expect(roundCloud(43)).toBe(45)
+    expect(roundCloud(0)).toBe(0)
   })
 })
 

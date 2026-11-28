@@ -23,6 +23,8 @@ class Weather {
 
 export const weather: { forecast: CloudForecast | null; failed: boolean; online: boolean } = new Weather();
 
+const FETCH_TIMEOUT_MS = 15_000;
+
 /** Locations (cache keys) with a request in flight. */
 const inFlight = new Set<string>();
 
@@ -72,7 +74,9 @@ export function startWeather(): () => void {
       // Keep an in-memory forecast for this spot when storage is unavailable.
       const current = untrack(() => weather.forecast);
       const kept = current && current.lat === lat && current.lon === lon ? current : null;
-      const cached = loadCached(storage, lat, lon) ?? kept;
+      // Whichever of stored/in-memory is newer (a failed save leaves the stored one older).
+      const stored = loadCached(storage, lat, lon);
+      const cached = stored && kept ? (kept.fetchedAt > stored.fetchedAt ? kept : stored) : (stored ?? kept);
       weather.forecast = cached;
 
       if (!online || !isVisible || inFlight.has(key)) return;
@@ -88,7 +92,7 @@ export function startWeather(): () => void {
 
     function fetchForecast(lat: number, lon: number, key: string): void {
       inFlight.add(key);
-      fetch(forecastUrl(lat, lon))
+      fetch(forecastUrl(lat, lon), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
         .then((r) => {
           if (!r.ok) throw new Error(`Open-Meteo answered ${r.status}`);
           return r.json() as Promise<unknown>;
