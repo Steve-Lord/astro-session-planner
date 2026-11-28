@@ -6,8 +6,12 @@
   import { nightSeries } from '../lib/plan/series'
   import { framePreview } from '../lib/gear/preview'
   import { frameFit } from '../lib/gear/fit'
+  import { appState } from '../lib/store/state.svelte'
+  import { weather } from '../lib/store/weather.svelte'
+  import { HOUR_MS, cloudStatus } from '../lib/weather/cloud'
   import { fitText, factorRows, hoursText, peakText, windowText } from './format'
   import AltitudeChart from './AltitudeChart.svelte'
+  import CloudBand from './CloudBand.svelte'
   import MoonStrip from './MoonStrip.svelte'
   import FramePreview from './FramePreview.svelte'
 
@@ -23,6 +27,21 @@
       : target ? frameFit(target, input.gear, input.settings.tooSmallFill) : null,
   )
   const preview = $derived(target && fit ? framePreview(target, input.gear, fit) : null)
+
+  const forecast = $derived(appState.cloudForecast ? weather.forecast : null)
+  const showBand = $derived.by(() => {
+    const f = forecast
+    const n = f?.times.length ?? 0
+    return !!(f && series && n > 0 && series.span.end > f.times[0] && series.span.start < f.times[n - 1] + HOUR_MS)
+  })
+  const cloudLine = $derived(
+    series && appState.cloudForecast
+      ? cloudStatus({
+          forecast: weather.forecast, failed: weather.failed, online: weather.online,
+          night: series.span, now: Date.now(), timezone: input.site.timezone,
+        })
+      : null,
+  )
 
   function hiddenText(v: Extract<TargetVerdict, { kind: 'hidden' }>): string {
     switch (v.cause) {
@@ -63,6 +82,10 @@
           timezone={input.site.timezone}
           hasHorizon={input.site.horizon !== null}
         />
+        {#if forecast && showBand}
+          <CloudBand {forecast} span={series.span} best={verdict.kind === 'entry' ? verdict.entry.best : null} />
+        {/if}
+        {#if cloudLine}<p class="cloud-status" role="status">{cloudLine}</p>{/if}
         <MoonStrip {series} timezone={input.site.timezone} />
       {/if}
     </div>
@@ -88,6 +111,7 @@
   h2 { font-size: 18px; margin: 12px 0 2px; overflow-wrap: anywhere; }
   .common { color: var(--text-dim); font-weight: normal; }
   .kind { color: var(--text-dim); margin: 0 0 8px; }
+  .cloud-status { margin: 0 0 12px; font-size: 12px; color: var(--text-dim); }
   .summary { margin: 4px 0 12px; }
   .factors { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 12px 0 0; font-size: 14px; color: var(--text-dim); }
   .factors dt, .factors dd { margin: 0; }
