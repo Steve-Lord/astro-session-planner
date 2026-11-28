@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { cacheKey } from '../../src/lib/weather/cloud'
 import { blockForecast, forecastFixture, routeForecast, seededState, seedStorage } from './seed'
 
 // Covers the night of 2026-11-22 at both sites, with margin either side.
@@ -53,8 +54,7 @@ test.describe('Cloud forecast', () => {
     await expect(page.locator('main', { hasText: /Cloud forecast/ })).toHaveCount(0)
   })
 
-  // Needs the row ☁ figures from Task 3.
-  test.fixme('turning the switch off hides everything, even a late answer', async ({ page }) => {
+  test('turning the switch off hides everything, even a late answer', async ({ page }) => {
     await seedOnce(page)
     const urls = await routeForecast(page, fixture(40), { delayMs: 1500 })
     await page.goto('/?date=2026-11-22')
@@ -67,8 +67,7 @@ test.describe('Cloud forecast', () => {
     await expect(page.locator('ol.entries')).not.toContainText('☁')
   })
 
-  // Needs the row ☁ figures from Task 3.
-  test.fixme('a forecast for the previous site is never shown', async ({ page }) => {
+  test('a forecast for the previous site is never shown', async ({ page }) => {
     const state = seededState()
     state.sites.push({
       id: 'madrid', name: 'Madrid', lat: 40.0, lon: -3.7, elevation: 650, timezone: 'Europe/Madrid',
@@ -87,5 +86,99 @@ test.describe('Cloud forecast', () => {
     const n = await rows(page).count()
     await expect(rows(page).filter({ hasText: '☁ 90%' })).toHaveCount(n)
     await expect(page.locator('ol.entries')).not.toContainText('☁ 10%')
+  })
+
+  const status = (page: Page) => page.locator('p.cloud-status')
+
+  test('each row shows the cloud over its own window', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, fixture((i) => (i * 7) % 100))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    for (let i = 0; i < 5; i++) await expect(rows(page).nth(i)).toContainText(/☁ \d{1,3}%/)
+    await expect(status(page)).toHaveText(/^Cloud forecast as of \d\d:\d\d$/)
+  })
+
+  test('a cloudy night dims rows but keeps the order', async ({ page }) => {
+    await seedOnce(page)
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    const names = () => rows(page).evaluateAll((els) => els.slice(0, 10).map((e) => e.querySelector('strong')!.textContent))
+    const before = await names()
+    expect(before).toHaveLength(10)
+
+    await routeForecast(page, fixture(90))
+    await page.reload()
+    await expect(rows(page).first()).toContainText('☁ 90%')
+    expect(await names()).toEqual(before)
+    await expect(rows(page).first()).toHaveClass(/cloudy/)
+  })
+
+  test('a failed request leaves the list as it was', async ({ page }) => {
+    await seedStorage(page)
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveText('Cloud forecast unavailable')
+    await expect(page.locator('ol.entries')).not.toContainText('☁')
+  })
+
+  test('offline with nothing cached', async ({ page }) => {
+    await seedStorage(page)
+    await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveText('Cloud forecast not available offline')
+  })
+
+  test('with the switch off, even offline, there is no status line', async ({ page }) => {
+    await seedStorage(page, { ...seededState(), cloudForecast: false })
+    await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveCount(0)
+  })
+
+  test('offline with an old cached forecast shows its age', async ({ page }) => {
+    await seedStorage(page)
+    const body = forecastFixture('2026-11-21T00:00:00Z', 96, 40) as { hourly: { time: number[]; cloud_cover: number[] } }
+    const cached = {
+      fetchedAt: Date.now() - 8 * 3_600_000, lat: 51.5, lon: -0.13,
+      times: body.hourly.time.map((t) => t * 1000), cover: body.hourly.cloud_cover,
+    }
+    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [cacheKey(51.5, -0.13), JSON.stringify(cached)])
+    await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toContainText('☁ 40%', { timeout: 60_000 })
+    await expect(status(page)).toHaveText(/^Cloud forecast as of \d\d:\d\d \(8 h old\)$/)
+  })
+
+  test('a date outside the forecast', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, fixture(40))
+    await page.goto('/?date=2026-12-20')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toHaveText('Cloud forecast not available for this date')
+    await expect(page.locator('ol.entries')).not.toContainText('☁')
+  })
+
+  test('rows past the end of the forecast show no figure', async ({ page }) => {
+    await seedStorage(page)
+    await routeForecast(page, forecastFixture('2026-11-21T00:00:00Z', 50, 40)) // ends 2026-11-23T02:00Z, mid-night
+    await page.goto('/?date=2026-11-22')
+    await expect(rows(page).first()).toBeVisible({ timeout: 60_000 })
+    await expect(status(page)).toContainText('Cloud forecast as of')
+    await expect(rows(page).filter({ hasText: '☁' }).first()).toBeVisible()
+    await expect(rows(page).filter({ hasNotText: '☁' }).first()).toBeVisible()
+  })
+
+  test.describe('phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+    test('no horizontal scroll at 390 px with figures', async ({ page }) => {
+      await seedStorage(page)
+      await routeForecast(page, fixture(40))
+      await page.goto('/?date=2026-11-22')
+      await expect(rows(page).first()).toContainText('☁')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    })
   })
 })
