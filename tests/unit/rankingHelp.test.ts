@@ -29,5 +29,6 @@ describe('rankingHelp', () => {
   it('covers all five factors and sky brightness', () => {
     const t = text()
     for (const w of ['Hours', 'Altitude', 'Fit', 'Contrast', 'Moon', 'Bortle', 'twice']) expect(t).toContain(w)
+    expect(t).toContain('highest point the target reaches while it is usable')
   })
 })

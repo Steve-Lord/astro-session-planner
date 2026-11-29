@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test'
+import { DEFAULT_SETTINGS } from '../../src/lib/sky/brightness'
 
-/** A complete valid AppState (storage key 'asp:v1'): one flat London site (Bortle 6) and the Seestar S50 Pro with dual-band. */
+/** A complete valid AppState (storage key 'asp:v1'): one flat London site (Bortle 6), the Seestar S50 Pro with dual-band, and DEFAULT_SETTINGS. */
 export function seededState() {
   return {
     version: 1,
@@ -21,10 +22,8 @@ export function seededState() {
         builtIn: true,
       },
     ],
-    settings: {
-      clearanceDeg: 2, darkSunAlt: -18, faintLimitMag: 4.0,
-      dualBandGainMag: 2.5, narrowbandGainMag: 3.5, broadbandFilterPenaltyMag: 0.3, tooSmallFill: 0.05,
-    },
+    // The shipped defaults, so e2e plans with the same thresholds as the app.
+    settings: { ...DEFAULT_SETTINGS },
     selectedSiteId: 'london',
     selectedGearId: 'seestar-s50-pro',
     selectedFilterId: 'dual-band',

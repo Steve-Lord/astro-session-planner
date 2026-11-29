@@ -51,8 +51,9 @@ export const WEIGHTS = {
    * understates what a camera records against a V-ish sky: (1) B−V ≈ 0.7 for typical spirals
    * (OpenNGC B/V: M31 0.85, M33 0.56, M101 0.46, M81 0.87); (2) the bright body inside the
    * half-light radius, which is what the image is made of, is ~0.5 mag brighter than the D25 mean.
-   * 1.25 total; with faintLimitMag 3.9 (4.0 before per-step moonlight) this keeps the §7.10 verdicts from Bortle 6: M101 and
-   * NGC 2403 OK on a new Moon (c ≈ 3.45, 2.95), too faint at full Moon; M33 too faint at full Moon.
+   * 1.25 total; with faintLimitMag 3.9 (4.0 before per-step moonlight) this keeps the §7.10
+   * verdicts from Bortle 6: M101 and NGC 2403 OK on a new Moon (c ≈ 3.45, 2.95), too faint at
+   * full Moon; M33 too faint at full Moon.
    */
   galaxySbOffsetMag: 1.25,
   /**

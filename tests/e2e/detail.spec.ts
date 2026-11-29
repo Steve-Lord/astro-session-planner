@@ -233,11 +233,10 @@ test.describe('Target detail', () => {
 
 test.describe('Moonlit detail', () => {
   // Moon facts from tests/unit/moonlight.test.ts: 2026-11-28 the 75% Moon rises mid-night;
-  // 2026-11-24 it is full all night. M101 (NGC5457), no filter, default faint limit 3.9.
+  // 2026-11-24 it is full all night. M101 (NGC5457), no filter, the shipped settings (seed.ts).
   const noFilter = () => {
     const s = seededState()
     s.selectedFilterId = 'none'
-    s.settings.faintLimitMag = 3.9
     return s
   }
 

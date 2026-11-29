@@ -7,7 +7,7 @@
   import type { Settings } from '../lib/types'
 
   const FIELDS: { key: Exclude<keyof Settings, 'darkSunAlt'>; label: string; step: string; hint: string }[] = [
-    { key: 'clearanceDeg', label: 'Horizon clearance (°)', step: '0.5', hint: 'How far above the horizon line you drew a target must be to count.' },
+    { key: 'clearanceDeg', label: 'Horizon clearance (°)', step: '0.5', hint: 'How far the bottom of the frame must stay above the horizon line you drew.' },
     { key: 'faintLimitMag', label: 'Faint limit (mag)', step: '0.1', hint: 'How much fainter than the sky a target may be before it stops counting. Applied at every 5-minute step, so moonlit time can drop out.' },
     { key: 'dualBandGainMag', label: 'Dual-band gain (mag)', step: '0.1', hint: 'How much a dual-band filter darkens the sky for emission nebulae (half that for mixed targets).' },
     { key: 'narrowbandGainMag', label: 'Narrowband gain (mag)', step: '0.1', hint: 'The same for a narrowband filter.' },
