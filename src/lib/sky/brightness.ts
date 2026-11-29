@@ -7,7 +7,11 @@ export const DEFAULT_SETTINGS: Settings = {
   // faintLimitMag 5.0 → 4.0 (C1, with WEIGHTS.galaxySbOffsetMag 1.25): calibrated on the §7.10 set in
   // tests/unit/regression.test.ts — M101/NGC 2403 OK on a new Moon and too faint at full Moon,
   // NGC 7000/IC 1805/NGC 281/IC 434 OK with dual-band, Heart and Pacman too faint unfiltered at Bortle 6.
-  clearanceDeg: 2, darkSunAlt: -18, faintLimitMag: 4.0,
+  // faintLimitMag 4.0 → 3.9 (moonlight judged at every step): the Iris Nebula (NGC 7023, unfiltered,
+  // 2026-11-22, 96% Moon) kept a 1 h dusk window at c 3.96–3.99 while the Moon was still low and
+  // was listed; at 3.9 it is too faint again, as an imager would expect. Every other §7.10 verdict
+  // is unchanged.
+  clearanceDeg: 2, darkSunAlt: -18, faintLimitMag: 3.9,
   dualBandGainMag: 2.5, narrowbandGainMag: 3.5, broadbandFilterPenaltyMag: 0.3, tooSmallFill: 0.05,
 };
 

@@ -47,8 +47,10 @@ describe('scoreEntry', () => {
     expect(scoreEntry(base({ fit: { label: 'size-unknown', fill: null, panels: null } }), s, 0).breakdown.fit).toBe(0.8)
   })
   it('contrast factor is 1 up to contrastFullMag, falls linearly to contrastAtLimit at the faint limit', () => {
-    const c = (m: number | null) => scoreEntry(base({ contrastMag: m }), s, 0).breakdown.contrast
-    expect(s.faintLimitMag).toBe(4)
+    // Default faint limit 4.0 → 3.9 with per-step moonlight (see DEFAULT_SETTINGS); the mapping is
+    // checked at a 4.0 limit so the hand-worked values below stay readable.
+    expect(s.faintLimitMag).toBe(3.9)
+    const c = (m: number | null) => scoreEntry(base({ contrastMag: m }), { ...s, faintLimitMag: 4 }, 0).breakdown.contrast
     expect(c(-3)).toBe(1)
     expect(c(WEIGHTS.contrastFullMag)).toBeCloseTo(1, 9)
     expect(c(2.5)).toBeCloseTo(1 - 0.7 * 1.5 / 3, 9)    // halfway between 1.0 and 4.0 → 0.65

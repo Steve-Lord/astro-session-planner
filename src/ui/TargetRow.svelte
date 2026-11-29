@@ -10,15 +10,16 @@
   const t = $derived(entry.target)
   const common = $derived(commonName(t.names))
   const fit = $derived(fitText(entry.fit))
+  const score = $derived(Math.round(entry.score * 100))
 </script>
 
-<li class="row" class:cloudy={cloud !== null && cloud >= MOSTLY_CLOUDY}>
+<li class="row" data-best-start={entry.best.start} class:cloudy={cloud !== null && cloud >= MOSTLY_CLOUDY}>
   <span class="rank">{rank}.</span>
   <a class="main" href={detailHash(t.id, date)}>
     <div class="title"><strong>{t.names[0] ?? t.id}</strong>{#if common}{' '}<span class="common">{common}</span>{/if}</div>
     <div class="meta">
       {t.type} · {t.emission} · <span class="time">{windowText(entry, timezone)}</span> {hoursText(entry)} ·
-      {peakText(entry)}{#if fit} · <span class="fit">{fit}</span>{/if}{#if cloud !== null} · <span class="cloud">{cloudText(cloud)}</span>{/if}
+      {peakText(entry)}{#if fit} · <span class="fit">{fit}</span>{/if}{#if cloud !== null} · <span class="cloud">{cloudText(cloud)}</span>{/if} · <span class="score" aria-label="score {score} of 100" title="score {score} of 100">{score}</span>
     </div>
   </a>
 </li>

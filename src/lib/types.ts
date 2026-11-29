@@ -21,7 +21,7 @@ export interface TimeWindow { start: number; end: number; }   // epoch ms
 export type FitLabel = 'too-small' | 'good' | 'tight' | 'mosaic' | 'size-unknown';
 export interface Fit { label: FitLabel; fill: number | null; panels: [number, number] | null; }
 export type HiddenReason = 'blocked' | 'too-small' | 'too-faint';
-export type HiddenCause = 'no-dark' | 'never-rises' | 'never-clears' | 'short-gaps' | 'too-small' | 'too-faint';
+export type HiddenCause = 'no-dark' | 'never-rises' | 'never-clears' | 'short-gaps' | 'too-small' | 'too-faint' | 'moonlit';
 export interface ScoreBreakdown { hours: number; altitude: number; fit: number; contrast: number; moon: number; }
 export interface PlanEntry { target: Target; windows: TimeWindow[]; totalHours: number; best: TimeWindow; peakAlt: number;
   fit: Fit; contrastMag: number | null; minMoonSepDeg: number | null; score: number; breakdown: ScoreBreakdown; }

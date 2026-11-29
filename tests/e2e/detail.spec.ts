@@ -195,7 +195,7 @@ test.describe('Target detail', () => {
     await expect(band).toBeVisible({ timeout: 60_000 })
     expect(await band.locator('rect').count()).toBeGreaterThan(8)
     await expect(page.getByText(/Cloud over the window: \d{1,3}%/)).toBeVisible()
-    await expect(page.getByText(/Cloud forecast as of/)).toBeVisible()
+    await expect(page.locator('.detail').getByText(/Cloud forecast as of/)).toBeVisible()
     // The band shares the chart's x axis: viewBox 358 wide, plot from x=30 to x=350.
     const chart = (await page.getByRole('img', { name: 'Altitude through the night' }).boundingBox())!
     const rects = await band.locator('rect').evaluateAll((els) =>
@@ -228,5 +228,36 @@ test.describe('Target detail', () => {
     await page.goto('/#target=NGC7000&date=2026-11-22')
     await expect(page.getByRole('img', { name: 'Altitude through the night' })).toBeVisible({ timeout: 60_000 })
     await expect(page.getByRole('img', { name: 'Cloud' })).toHaveCount(0)
+  })
+})
+
+test.describe('Moonlit detail', () => {
+  // Moon facts from tests/unit/moonlight.test.ts: 2026-11-28 the 75% Moon rises mid-night;
+  // 2026-11-24 it is full all night. M101 (NGC5457), no filter, the shipped settings (seed.ts).
+  const noFilter = () => {
+    const s = seededState()
+    s.selectedFilterId = 'none'
+    return s
+  }
+
+  test('the detail shows the score', async ({ page }) => {
+    await seedStorage(page)
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    await expect(page.getByText(/^Score \d{1,3} \/ 100$/)).toBeVisible({ timeout: 60_000 })
+  })
+
+  test('moonlit time is shaded', async ({ page }) => {
+    await seedStorage(page, noFilter())
+    await page.goto('/#target=NGC5457&date=2026-11-28')
+    const chart = page.locator('svg[aria-label="Altitude through the night"]')
+    await expect(chart).toBeVisible({ timeout: 60_000 })
+    expect(await chart.locator('rect.moonlit').count()).toBeGreaterThanOrEqual(1)
+    await expect(page.locator('.legend').filter({ hasText: 'moonlit' })).toBeVisible()
+  })
+
+  test('a moonlit-only target says why', async ({ page }) => {
+    await seedStorage(page, noFilter())
+    await page.goto('/#target=NGC5457&date=2026-11-24')
+    await expect(page.getByText("Hidden: washed out by the Moon whenever it's above your horizon")).toBeVisible({ timeout: 60_000 })
   })
 })

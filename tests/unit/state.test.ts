@@ -271,3 +271,17 @@ describe('cloud forecast switch', () => {
     expect(loadState(st).state.cloudForecast).toBe(false);
   });
 });
+
+describe('Tonight sort', () => {
+  it('tonightSort defaults to score and survives a round trip', () => {
+    expect(defaultState().tonightSort).toBe('score');
+    const without: Record<string, unknown> = { ...defaultState() };
+    delete without.tonightSort;
+    expect(importState(JSON.stringify(without)).tonightSort).toBe('score');
+    expect(importState(JSON.stringify({ ...defaultState(), tonightSort: 'time' })).tonightSort).toBe('time');
+    expect(importState(JSON.stringify({ ...defaultState(), tonightSort: 'bogus' })).tonightSort).toBe('score');
+    const st = new MemStorage();
+    saveState(st, { ...defaultState(), tonightSort: 'time' });
+    expect(loadState(st).state.tonightSort).toBe('time');
+  });
+});
