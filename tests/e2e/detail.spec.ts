@@ -195,7 +195,7 @@ test.describe('Target detail', () => {
     await expect(band).toBeVisible({ timeout: 60_000 })
     expect(await band.locator('rect').count()).toBeGreaterThan(8)
     await expect(page.getByText(/Cloud over the window: \d{1,3}%/)).toBeVisible()
-    await expect(page.getByText(/Cloud forecast as of/)).toBeVisible()
+    await expect(page.locator('.detail').getByText(/Cloud forecast as of/)).toBeVisible()
     // The band shares the chart's x axis: viewBox 358 wide, plot from x=30 to x=350.
     const chart = (await page.getByRole('img', { name: 'Altitude through the night' }).boundingBox())!
     const rects = await band.locator('rect').evaluateAll((els) =>
