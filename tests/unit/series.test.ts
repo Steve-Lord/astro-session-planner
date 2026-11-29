@@ -134,6 +134,35 @@ describe('nightSeries moonlight', () => {
     expect(s.moonIllumAt[0]).toBeGreaterThan(0.6)
   })
 
+  const heart = () => {
+    const raw = JSON.parse(readFileSync('public/catalog.json', 'utf8')) as Partial<Target>[]
+    return { majArcmin: null, minArcmin: null, posAngle: null, mag: null, surfBr: null,
+      ...raw.find((t) => t.id === 'IC1805')! } as Target
+  }
+  const skyNone = { baseSqm: baselineSqm(london.sky), filterKind: 'none' as const }
+
+  it('a target too faint all night on a new Moon has no moonlit steps', () => {
+    // The Heart (IC 1805), no filter, Bortle 6: hidden as too faint with no Moon (moonlight.test.ts).
+    const s = nightSeries(london, gear, settings, '2026-12-09', heart(), skyNone)
+    expect(s.moonlit.every((x) => x === 0)).toBe(true)
+  })
+
+  it('no moonlit steps outside the dark window or with the Moon down', () => {
+    // 2026-11-24: full Moon up through twilight; 2026-11-28: the Moon rises mid-night.
+    for (const night of ['2026-11-24', '2026-11-28']) {
+      const s = nightSeries(london, gear, settings, night, heart(), skyNone)
+      let lit = 0
+      for (let i = 0; i < s.times.length; i++) {
+        if (s.moonlit[i] !== 1) continue
+        lit++
+        expect(s.moonAlt[i], `${night} step ${i}`).toBeGreaterThan(0)
+        expect(s.times[i], `${night} step ${i}`).toBeGreaterThanOrEqual(s.dark!.start)
+        expect(s.times[i], `${night} step ${i}`).toBeLessThanOrEqual(s.dark!.end)
+      }
+      expect(lit, night).toBeGreaterThan(0)
+    }
+  })
+
   it('no sky means nothing is moonlit', () => {
     const s = nightSeries(london, gear, settings, date, ngc7000)
     expect(s.moonlit.every((x) => x === 0)).toBe(true)

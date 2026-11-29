@@ -33,7 +33,7 @@ export function evaluateTarget(
   if (fit.label === 'too-small') return hiddenVerdict('too-small', 'too-small', fit.fill)
   const v = visibility(t, ctx, { baseSqm, filterKind, settings })
   if (!v.horizonHasWindow) {
-    const anyClear = v.usable.some((u) => u === 1) || v.moonlit.some((u) => u === 1)
+    const anyClear = v.clear.some((u) => u === 1)
     return hiddenVerdict('blocked', anyClear ? 'short-gaps' : 'never-clears')
   }
   if (!v.best) {

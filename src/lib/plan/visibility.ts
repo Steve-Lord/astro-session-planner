@@ -82,18 +82,21 @@ export function sepDeg(ra1: number, dec1: number, ra2: number, dec2: number): nu
  * its moonlit contrast (stepContrast) is within Settings.faintLimitMag. Without `sky` the Moon is
  * ignored (today's behaviour).
  * - `contrast`: per-step contrast, NaN where the step is not horizon-usable or brightness is unknown.
- * - `moonlit`: 1 where the horizon is clear but the step fails the faint limit.
+ * - `clear`: 1 where the horizon test alone passes (altitude limits and frame clearance).
+ * - `moonlit`: 1 where the horizon is clear, the step fails the faint limit and the Moon is above 0°.
  * - `horizonHasWindow`: whether the horizon test alone gives a run of at least 30 minutes.
  */
 export function visibility(t: Target, ctx: NightContext, sky?: SkyEnv): {
   windows: TimeWindow[]; totalHours: number; best: TimeWindow | null; peakAlt: number
-  alts: Float32Array; usable: Uint8Array; contrast: Float32Array; moonlit: Uint8Array; horizonHasWindow: boolean
+  alts: Float32Array; usable: Uint8Array; clear: Uint8Array; contrast: Float32Array; moonlit: Uint8Array
+  horizonHasWindow: boolean
 } {
   const { site, gear, settings, dark, times, lst, moon } = ctx
   const n = times.length
   const alts = new Float32Array(n)
   const usable = new Uint8Array(n)
   const contrast = new Float32Array(n).fill(NaN)
+  const clearAt = new Uint8Array(n)
   const moonlit = new Uint8Array(n)
   const halfDiag = fovArcmin(gear).halfDiagDeg
   const p = precessToDate(t.ra, t.dec, (dark.start + dark.end) / 2)
@@ -123,12 +126,16 @@ export function visibility(t: Target, ctx: NightContext, sky?: SkyEnv): {
       frameClears(site.horizon, site.treesBare, r.alt, r.az, halfDiag, settings.clearanceDeg)
     let ok = clear
     if (clear) {
+      clearAt[i] = 1
       if (horizonRun < 0) horizonRun = i
       if (moonTest) {
         const m = moon[i]
         const c = stepContrast(t, r.alt, { alt: m.alt, illum: m.illum, sepDeg: sepDeg(p.ra, p.dec, m.ra, m.dec) }, sky)!
         contrast[i] = c
-        if (c > sky.settings.faintLimitMag) { ok = false; moonlit[i] = 1 }
+        if (c > sky.settings.faintLimitMag) {
+          ok = false
+          if (m.alt > 0) moonlit[i] = 1
+        }
       }
     } else if (horizonRun >= 0) {
       if (runLongEnough(horizonRun, i - 1)) horizonHasWindow = true
@@ -151,7 +158,8 @@ export function visibility(t: Target, ctx: NightContext, sky?: SkyEnv): {
     if (!best || w.end - w.start > best.end - best.start) best = w
   }
   return {
-    windows, totalHours: total / 3600000, best, peakAlt, alts, usable, contrast, moonlit, horizonHasWindow,
+    windows, totalHours: total / 3600000, best, peakAlt, alts, usable, clear: clearAt, contrast, moonlit,
+    horizonHasWindow,
   }
 }
 

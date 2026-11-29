@@ -1,4 +1,4 @@
-import type { Gear, Settings, Site, Target, TimeWindow } from '../types'
+import type { FilterKind, Gear, Settings, Site, Target, TimeWindow } from '../types'
 import { darkWindow, nightBounds } from '../astro/time'
 import {
   altAz, lstDeg, moonAltAz, moonIllumination, moonRaDec, moonRiseSet, precessToDate,
@@ -7,7 +7,6 @@ import { frameClears, heightAt, neededHeight } from '../horizon/profile'
 import { fovArcmin } from '../gear/fit'
 import { pickDarkWindow, sepDeg } from './visibility'
 import { stepContrast, type SkyEnv } from './faintness'
-import type { FilterKind } from '../types'
 
 const STEP_MS = 5 * 60000
 
@@ -26,7 +25,10 @@ export interface NightSeries {
   moonSep: Float32Array
   /** Moon illuminated fraction at each step. */
   moonIllumAt: Float32Array
-  /** 1 where the horizon test passes but moonlight washes the target out (all 0 without `sky`). */
+  /**
+   * 1 where the horizon test passes, the step fails the faint limit, the Moon is above 0° and the
+   * step lies inside `dark` (all 0 without `sky`); matches visibility()'s `moonlit` on shared steps.
+   */
   moonlit: Uint8Array
   moonIllum: number
   moonRise: number | null
@@ -85,8 +87,10 @@ export function nightSeries(
     } else {
       moonSep[i] = NaN
     }
-    // Same horizon test as visibility(): altitude limits plus frame clearance.
-    if (env && r.alt >= gear.minAltDeg && r.alt <= gear.maxAltDeg &&
+    // Same test as visibility(): inside the dark window with the Moon up, altitude limits plus
+    // frame clearance, then the faint limit.
+    if (env && dark && t >= dark.start && t <= dark.end && m.alt > 0 &&
+        r.alt >= gear.minAltDeg && r.alt <= gear.maxAltDeg &&
         frameClears(site.horizon, site.treesBare, r.alt, r.az, halfDiag, settings.clearanceDeg)) {
       const c = stepContrast(target, r.alt, { alt: m.alt, illum, sepDeg: sep }, env)!
       if (c > settings.faintLimitMag) moonlit[i] = 1

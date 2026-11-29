@@ -96,9 +96,32 @@ describe('moonlight in visibility', () => {
     const ctx = ctxFor(MOONRISE)
     const v = visibility(byId('NGC5457'), ctx, skyFor('none'))
     for (let i = 0; i < ctx.times.length; i++) {
-      const horizonOk = v.usable[i] === 1 || v.moonlit[i] === 1
+      const horizonOk = v.clear[i] === 1
       expect(Number.isNaN(v.contrast[i])).toBe(!horizonOk)
     }
+  })
+})
+
+describe('moonlit flags need the Moon', () => {
+  it('a target too faint all night on a new Moon has no moonlit steps', () => {
+    // The Heart (IC 1805) unfiltered at Bortle 6 is too faint even with no Moon (regression set).
+    const t = byId('IC1805')
+    expect(explain(t, MOON_DOWN, 'none')).toMatchObject({ kind: 'hidden', reason: 'too-faint', cause: 'too-faint' })
+    const v = visibility(t, ctxFor(MOON_DOWN), skyFor('none'))
+    expect(v.horizonHasWindow).toBe(true)
+    expect(v.usable.every((x) => x === 0)).toBe(true)
+    expect(v.moonlit.every((x) => x === 0)).toBe(true)
+  })
+
+  it('moonlit steps only while the Moon is up', () => {
+    const t = byId('IC1805')
+    const ctx = ctxFor(MOONRISE)
+    const v = visibility(t, ctx, skyFor('none'))
+    let lit = 0
+    for (let i = 0; i < ctx.times.length; i++) {
+      if (v.moonlit[i] === 1) { lit++; expect(ctx.moon[i].alt, `step ${i}`).toBeGreaterThan(0) }
+    }
+    expect(lit).toBeGreaterThan(0)
   })
 })
 
