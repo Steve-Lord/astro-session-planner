@@ -7,12 +7,12 @@
   import type { Settings } from '../lib/types'
 
   const FIELDS: { key: Exclude<keyof Settings, 'darkSunAlt'>; label: string; step: string; hint: string }[] = [
-    { key: 'clearanceDeg', label: 'Horizon clearance (°)', step: '0.5', hint: 'How far above the horizon line you drew a target must be to count. Default 2°.' },
-    { key: 'faintLimitMag', label: 'Faint limit (mag)', step: '0.1', hint: 'How much fainter than the sky a target may be before it stops counting. Applied at every 5-minute step, so moonlit time can drop out. Default 3.9.' },
-    { key: 'dualBandGainMag', label: 'Dual-band gain (mag)', step: '0.1', hint: 'How much a dual-band filter darkens the sky for emission nebulae (half that for mixed targets). Default 2.5.' },
-    { key: 'narrowbandGainMag', label: 'Narrowband gain (mag)', step: '0.1', hint: 'The same for a narrowband filter. Default 3.5.' },
-    { key: 'broadbandFilterPenaltyMag', label: 'Broadband filter penalty (mag)', step: '0.1', hint: 'How much light a filter costs broadband targets such as galaxies and clusters. Default 0.3.' },
-    { key: 'tooSmallFill', label: 'Too-small fill fraction', step: '0.01', hint: 'Targets filling less than this fraction of the long side of the frame are hidden as too small. Default 0.05 (5%).' },
+    { key: 'clearanceDeg', label: 'Horizon clearance (°)', step: '0.5', hint: 'How far above the horizon line you drew a target must be to count.' },
+    { key: 'faintLimitMag', label: 'Faint limit (mag)', step: '0.1', hint: 'How much fainter than the sky a target may be before it stops counting. Applied at every 5-minute step, so moonlit time can drop out.' },
+    { key: 'dualBandGainMag', label: 'Dual-band gain (mag)', step: '0.1', hint: 'How much a dual-band filter darkens the sky for emission nebulae (half that for mixed targets).' },
+    { key: 'narrowbandGainMag', label: 'Narrowband gain (mag)', step: '0.1', hint: 'The same for a narrowband filter.' },
+    { key: 'broadbandFilterPenaltyMag', label: 'Broadband filter penalty (mag)', step: '0.1', hint: 'How much light a filter costs broadband targets such as galaxies and clusters.' },
+    { key: 'tooSmallFill', label: 'Too-small fill fraction', step: '0.01', hint: 'Targets filling less than this fraction of the long side of the frame are hidden as too small.' },
   ]
 
   const TYPES: [string, string][] = [
@@ -114,7 +114,7 @@
           <option value="-18">−18° (astronomical)</option>
           <option value="-12">−12° (nautical)</option>
         </select>
-        <span class="hint">How dark the sky must be for the night to count: Sun below −18° (astronomical) or −12° (nautical). Default −18°.</span>
+        <span class="hint">How dark the sky must be for the night to count: Sun below −18° (astronomical) or −12° (nautical).</span>
       </label>
     </div>
     <div><button type="button" onclick={resetDefaults}>Reset defaults</button></div>

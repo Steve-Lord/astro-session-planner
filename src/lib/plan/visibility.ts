@@ -8,7 +8,7 @@ import { fovArcmin } from '../gear/fit'
 import { stepContrast, type SkyEnv } from './faintness'
 
 const STEP_MS = 5 * 60000
-const MIN_RUN_MS = 30 * 60000
+export const MIN_RUN_MS = 30 * 60000
 
 export interface MoonSample { alt: number; az: number; ra: number; dec: number; illum: number }
 
