@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SEESTAR_S50_PRO, frameFit } from '../../src/lib/gear/fit';
-import { framePreview } from '../../src/lib/gear/preview';
+import { framePreview, previewGeometry } from '../../src/lib/gear/preview';
 import type { Target } from '../../src/lib/types';
 
 function target(maj: number | null, min: number | null, posAngle: number | null = null): Target {
@@ -77,4 +77,19 @@ describe('framePreview', () => {
     expect(2 * p.ellipse!.ry).toBeLessThanOrEqual(p.gridH);
     expect('rotateDeg' in p.ellipse!).toBe(false);
   });
+});
+
+describe('previewGeometry', () => {
+  for (const [name, t] of [['S50 10 arcmin', target(10, 10)], ['M31 mosaic', target(178, 70, 35)]] as const) {
+    it(`matches the old inline maths: ${name}`, () => {
+      const p = framePreview(t, g, frameFit(t, g, 0.05));
+      const geo = previewGeometry(p);
+      const extW = Math.max(p.gridW, 2 * (p.ellipse?.rx ?? 0));
+      const extH = Math.max(p.gridH, 2 * (p.ellipse?.ry ?? 0));
+      expect(geo.h).toBeLessThanOrEqual(220);
+      expect(geo.vbW).toBe(358);
+      expect(geo.s).toBeCloseTo(Math.min((358 - 12) / extW, (220 - 12) / extH), 10);
+      expect(geo.panels.length).toBe(p.cols * p.rows);
+    });
+  }
 });

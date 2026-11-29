@@ -91,7 +91,7 @@
     </div>
     <div class="side">
       {#if preview && fit}
-        <FramePreview {preview} fitText={fitText(fit)} />
+        <FramePreview {preview} fitText={fitText(fit)} {target} />
       {/if}
     {#if verdict.kind === 'entry'}
       <dl class="factors">

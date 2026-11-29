@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { cacheKey } from '../../src/lib/weather/cloud'
 import { blockForecast, forecastFixture, routeForecast, seededState, seedStorage } from './seed'
 
