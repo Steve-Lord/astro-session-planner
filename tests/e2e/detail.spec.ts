@@ -230,3 +230,35 @@ test.describe('Target detail', () => {
     await expect(page.getByRole('img', { name: 'Cloud' })).toHaveCount(0)
   })
 })
+
+test.describe('Moonlit detail', () => {
+  // Moon facts from tests/unit/moonlight.test.ts: 2026-11-28 the 75% Moon rises mid-night;
+  // 2026-11-24 it is full all night. M101 (NGC5457), no filter, default faint limit 3.9.
+  const noFilter = () => {
+    const s = seededState()
+    s.selectedFilterId = 'none'
+    s.settings.faintLimitMag = 3.9
+    return s
+  }
+
+  test('the detail shows the score', async ({ page }) => {
+    await seedStorage(page)
+    await page.goto('/#target=NGC7000&date=2026-11-22')
+    await expect(page.getByText(/^Score \d{1,3} \/ 100$/)).toBeVisible({ timeout: 60_000 })
+  })
+
+  test('moonlit time is shaded', async ({ page }) => {
+    await seedStorage(page, noFilter())
+    await page.goto('/#target=NGC5457&date=2026-11-28')
+    const chart = page.locator('svg[aria-label="Altitude through the night"]')
+    await expect(chart).toBeVisible({ timeout: 60_000 })
+    expect(await chart.locator('rect.moonlit').count()).toBeGreaterThanOrEqual(1)
+    await expect(page.locator('.legend').filter({ hasText: 'moonlit' })).toBeVisible()
+  })
+
+  test('a moonlit-only target says why', async ({ page }) => {
+    await seedStorage(page, noFilter())
+    await page.goto('/#target=NGC5457&date=2026-11-24')
+    await expect(page.getByText("Hidden: washed out by the Moon whenever it's above your horizon")).toBeVisible({ timeout: 60_000 })
+  })
+})

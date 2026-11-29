@@ -43,6 +43,22 @@
     ['twilight-astro', band(series.twilight.astro)],
     ['dark', band(dark)],
   ] as const)
+  /** Contiguous moonlit runs as bands (each step covers one grid step). */
+  const moonlitBands = $derived.by(() => {
+    const out: { x: number; w: number }[] = []
+    const { times, moonlit } = series
+    let a = -1
+    for (let i = 0; i <= times.length; i++) {
+      const on = i < times.length && moonlit[i] === 1
+      if (on && a < 0) a = i
+      if (!on && a >= 0) {
+        const b = spanBand({ start: times[a], end: times[i - 1] + 5 * 60000 }, series.span)
+        if (b) out.push(b)
+        a = -1
+      }
+    }
+    return out
+  })
   const ticks = $derived(hourTicks(series.span, timezone))
 
   /** Y-axis labels: the gear limits plus 0/30/60/90, dropping generic ones that would collide. */
@@ -100,6 +116,9 @@
           x={b.x} y={TOP} width={b.w} height={PLOT_H} />
       {/if}
     {/each}
+    {#each moonlitBands as b (b.x)}
+      <rect class="moonlit" x={b.x} y={TOP} width={b.w} height={PLOT_H} />
+    {/each}
     {#each ticks as tk (tk.t)}
       {@const x = xOf(tk.t, series.span)}
       <line class="grid" x1={x} x2={x} y1={TOP} y2={BOTTOM} />
@@ -132,6 +151,7 @@
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><rect class="horizon" x="0" y="2" width="18" height="8" /><line class="horizon-edge" x1="0" x2="18" y1="2" y2="2" /></svg>horizon</li>
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="needed" x1="0" x2="18" y1="5" y2="5" /></svg>needed height</li>
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><rect class="usable best" x="0" y="0" width="18" height="10" /></svg>usable</li>
+    {#if moonlitBands.length}<li><svg viewBox="0 0 18 10" aria-hidden="true"><rect class="moonlit" x="0" y="0" width="18" height="10" /></svg>moonlit</li>{/if}
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="moon" x1="1" x2="18" y1="5" y2="5" /></svg>Moon</li>
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="min-alt" x1="0" x2="18" y1="5" y2="5" /></svg>{showMountLimit ? 'min / mount limit' : 'min altitude'}</li>
     {#if nowX !== null}<li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="now" x1="9" x2="9" y1="0" y2="10" /></svg>now</li>{/if}
@@ -149,6 +169,7 @@
   .dark { fill: #0c0d12; }
   .usable { fill: rgba(181, 71, 58, 0.16); }
   .usable.best { fill: rgba(181, 71, 58, 0.32); }
+  .moonlit { fill: rgba(120, 150, 220, 0.28); }
   .grid { stroke: #ffffff; stroke-opacity: 0.07; }
   .frame { fill: none; stroke: var(--border); }
   .tick { fill: var(--text-dim); font-size: 11px; }

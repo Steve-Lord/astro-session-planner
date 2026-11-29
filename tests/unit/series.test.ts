@@ -4,7 +4,8 @@ import { buildContext, pickDarkWindow, visibility } from '../../src/lib/plan/vis
 import { darkWindow, nightBounds } from '../../src/lib/astro/time'
 import { flatProfile, heightAt } from '../../src/lib/horizon/profile'
 import { SEESTAR_S50_PRO } from '../../src/lib/gear/fit'
-import { DEFAULT_SETTINGS } from '../../src/lib/sky/brightness'
+import { DEFAULT_SETTINGS, baselineSqm } from '../../src/lib/sky/brightness'
+import { readFileSync } from 'node:fs'
 import { fromZonedTime } from 'date-fns-tz'
 import type { Site, Target } from '../../src/lib/types'
 
@@ -107,3 +108,35 @@ describe('pickDarkWindow', () => {
     expect(nightSeries(north, gear, settings, '2026-06-21', ngc7000).dark).toEqual(r.dark)
   })
 })
+
+describe('nightSeries moonlight', () => {
+  it('series moonlit flags match the planner', () => {
+    const raw = JSON.parse(readFileSync('public/catalog.json', 'utf8')) as Partial<Target>[]
+    const m101 = { majArcmin: null, minArcmin: null, posAngle: null, mag: null, surfBr: null,
+      ...raw.find((t) => t.id === 'NGC5457')! } as Target
+    const night = '2026-11-28' // moonrise mid-night, 75% lit (tests/unit/moonlight.test.ts)
+    const sky = { baseSqm: baselineSqm(london.sky), filterKind: 'none' as const, settings }
+    const s = nightSeries(london, gear, settings, night, m101, sky)
+    const { ctx } = buildContext(london, gear, settings, night)
+    const v = visibility(m101, ctx!, sky)
+    let shared = 0
+    let lit = 0
+    ctx!.times.forEach((t, j) => {
+      const i = s.times.indexOf(t)
+      if (i < 0) return
+      shared++
+      expect(s.moonlit[i], `step ${j}`).toBe(v.moonlit[j])
+      if (v.moonlit[j]) lit++
+    })
+    expect(shared).toBe(ctx!.times.length)
+    expect(lit).toBeGreaterThan(0)
+    expect(s.moonIllumAt.length).toBe(s.times.length)
+    expect(s.moonIllumAt[0]).toBeGreaterThan(0.6)
+  })
+
+  it('no sky means nothing is moonlit', () => {
+    const s = nightSeries(london, gear, settings, date, ngc7000)
+    expect(s.moonlit.every((x) => x === 0)).toBe(true)
+  })
+})
+

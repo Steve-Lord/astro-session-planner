@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { explainTarget, planNight } from '../../src/lib/plan/night'
+import { factorRows, moonNote } from '../../src/ui/format'
+import type { NightSeries } from '../../src/lib/plan/series'
 import { buildContext, visibility } from '../../src/lib/plan/visibility'
 import { altAz, precessToDate } from '../../src/lib/astro/positions'
 import { flatProfile } from '../../src/lib/horizon/profile'
@@ -85,5 +87,40 @@ describe('explainTarget', () => {
       expect(v).toMatchObject({ kind: 'hidden', reason: 'too-faint', cause: 'too-faint' })
       if (v.kind === 'hidden') expect(Number.isFinite(v.contrastMag)).toBe(true)
     })
+  })
+})
+
+describe('moonNote', () => {
+  const T0 = Date.UTC(2026, 10, 28, 18, 0)
+  const STEP = 5 * 60000
+  const mk = (moonAlt: number[], illum = 0.75): NightSeries => ({
+    times: moonAlt.map((_, i) => T0 + i * STEP),
+    moonAlt: Float32Array.from(moonAlt),
+    moonIllumAt: Float32Array.from(moonAlt.map(() => illum)),
+  } as unknown as NightSeries)
+  const best = { start: T0, end: T0 + 6 * STEP }
+
+  it('Moon down', () => {
+    expect(moonNote(mk([-5, -4, -3, -2, -1, -1]), best, 'UTC')).toBe('Moon down')
+  })
+  it('rises inside the window', () => {
+    expect(moonNote(mk([-5, -3, -1, 2, 4, 6]), best, 'UTC')).toBe('Moon 75% lit, up from 18:15')
+  })
+  it('sets inside the window', () => {
+    expect(moonNote(mk([8, 5, 2, -1, -3, -5]), best, 'UTC')).toBe('Moon 75% lit, up until 18:15')
+  })
+  it('up all window', () => {
+    expect(moonNote(mk([20, 21, 22, 23, 24, 25], 0.5), best, 'UTC')).toBe('Moon 50% lit, up all window')
+  })
+})
+
+describe('factorRows moon wording', () => {
+  it('says Contrast includes the Moon', () => {
+    const r = explainTarget(input, byId('NGC7000'))
+    if (r.kind !== 'entry') throw new Error('expected an entry')
+    expect(r.entry.contrastMag).not.toBeNull()
+    const rows = Object.fromEntries(factorRows(r.entry, 'Moon down'))
+    expect(rows.Moon).toBe(`${r.entry.breakdown.moon.toFixed(2)} (counted in Contrast)`)
+    expect(rows.Contrast.endsWith('; Moon down')).toBe(true)
   })
 })
