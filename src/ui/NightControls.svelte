@@ -2,13 +2,30 @@
   import { appState } from '../lib/store/state.svelte'
   import { night, pickDate } from '../lib/store/night.svelte'
   import { DATE_RE, shiftDate } from '../lib/store/nightDate'
-  import type { Gear } from '../lib/types'
+  import { tonight } from '../lib/astro/time'
+  import type { Gear, Site } from '../lib/types'
 
   const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
 
   function onGear(): void {
     const g = appState.gear.find((x) => x.id === appState.selectedGearId)
     if (g && !g.filters.some((f) => f.id === appState.selectedFilterId)) appState.selectedFilterId = g.filters[0]?.id ?? ''
+  }
+
+  const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
+  // Worked out on each render, so it is right after midnight or a day away from the app.
+  const isTonight = $derived(site !== undefined && night.date === tonight(site.timezone))
+
+  /** Back to tonight, following the clock again (and dropping any ?date= so a reload stays here). */
+  function backToTonight(): void {
+    if (!site) return
+    night.date = tonight(site.timezone)
+    night.picked = false
+    const url = new URL(location.href)
+    if (url.searchParams.has('date')) {
+      url.searchParams.delete('date')
+      history.replaceState(history.state, '', url)
+    }
   }
 
   function shift(days: number): void {
@@ -42,6 +59,9 @@
     <input type="date" aria-label="Date" bind:value={night.date} oninput={() => (night.picked = true)} />
     <button type="button" aria-label="Next day" onclick={() => shift(1)}>▶</button>
     <span class="datelabel">{dateLabel}</span>
+    {#if !isTonight}
+      <button type="button" class="tonight" aria-label="Back to tonight" onclick={backToTonight}>↺ Tonight</button>
+    {/if}
   </div>
 </section>
 
@@ -51,6 +71,7 @@
   select { width: 100%; }
   .datebar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .datelabel { color: var(--text-dim); }
+  .tonight { color: var(--accent-text); }
   @media (min-width: 1000px) {
     .controls { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
   }

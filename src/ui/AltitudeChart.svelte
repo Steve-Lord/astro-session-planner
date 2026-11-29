@@ -30,6 +30,11 @@
   })
   const horizonEdgeD = $derived(linePath(xs, ys(series.horizon)))
   const showMountLimit = $derived(gear.mount === 'altaz' && gear.maxAltDeg < 90)
+  /** The time the detail was opened, marked on the chart when it falls inside this night. */
+  const openedAt = Date.now()
+  const nowX = $derived(
+    openedAt >= series.span.start && openedAt <= series.span.end ? xOf(openedAt, series.span) : null,
+  )
 
   const band = (w: TimeWindow | null) => spanBand(w, series.span)
   const shades = $derived([
@@ -113,6 +118,7 @@
       <path class="needed" d={neededD} />
       {#if moonD}<path class="moon" d={moonD} />{/if}
       <path class="target" d={targetD} />
+      {#if nowX !== null}<line class="now" x1={nowX} x2={nowX} y1={TOP} y2={BOTTOM} />{/if}
       {#if idx !== null}
         <line class="cursor" x1={xs[idx]} x2={xs[idx]} y1={TOP} y2={BOTTOM} />
         <circle class="cursor-dot" cx={xs[idx]} cy={yOf(series.alt[idx])} r="3.5" />
@@ -128,6 +134,7 @@
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><rect class="usable best" x="0" y="0" width="18" height="10" /></svg>usable</li>
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="moon" x1="1" x2="18" y1="5" y2="5" /></svg>Moon</li>
     <li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="min-alt" x1="0" x2="18" y1="5" y2="5" /></svg>{showMountLimit ? 'min / mount limit' : 'min altitude'}</li>
+    {#if nowX !== null}<li><svg viewBox="0 0 18 10" aria-hidden="true"><line class="now" x1="9" x2="9" y1="0" y2="10" /></svg>now</li>{/if}
   </ul>
   {#if !hasHorizon}<p class="note">No horizon saved for this site</p>{/if}
 </figure>
@@ -152,6 +159,7 @@
   .min-alt, .mount-limit { stroke: #9aa0ae; stroke-width: 1; stroke-dasharray: 5 4; }
   .moon { fill: none; stroke: #9db8e8; stroke-width: 1.8; stroke-dasharray: 0.1 4; stroke-linecap: round; }
   .target { fill: none; stroke: #eef0f4; stroke-width: 2.2; stroke-linejoin: round; }
+  .now { stroke: #5fd07a; stroke-width: 1.6; }
   .cursor { stroke: var(--accent-text); stroke-width: 1; }
   .cursor-dot { fill: var(--accent-text); }
   .readout { margin: 4px 0 2px; font-size: 13px; color: var(--text); min-height: 2.8em; font-variant-numeric: tabular-nums; }
