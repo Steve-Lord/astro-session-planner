@@ -11,6 +11,7 @@
   import HiddenList from './HiddenList.svelte'
   import TargetDetail from './TargetDetail.svelte'
   import NightControls from './NightControls.svelte'
+  import RankingHelp from './RankingHelp.svelte'
   import { parseDetailHash } from '../lib/detailHash'
   import { detailInput, detailTarget } from '../lib/store/detailView.svelte'
 
@@ -174,6 +175,7 @@
       {#if night.plan.entries.length === 0}
         <p class="status">No targets are usable this night.</p>
       {:else}
+        <RankingHelp />
         <div class="sort seg" role="group" aria-label="Sort order">
           <span class="sort-label">Sort:</span>
           <button type="button" aria-pressed={appState.tonightSort === 'score'} onclick={() => (appState.tonightSort = 'score')}>score</button>
