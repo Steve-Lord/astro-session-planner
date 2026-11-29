@@ -13,16 +13,13 @@
   import NightControls from './NightControls.svelte'
   import RankingHelp from './RankingHelp.svelte'
   import { parseDetailHash } from '../lib/detailHash'
+  import { sortEntries } from '../lib/plan/sortEntries'
   import { detailInput, detailTarget } from '../lib/store/detailView.svelte'
 
   const PAGE = 50
 
   // Score order is the plan's own; time order is a sorted copy (the Sky dome reads the plan itself).
-  const ordered = $derived.by(() => {
-    const entries = night.plan?.entries ?? []
-    if (appState.tonightSort !== 'time') return entries
-    return [...entries].sort((a, b) => a.best.start - b.best.start || b.score - a.score)
-  })
+  const ordered = $derived(sortEntries(night.plan?.entries ?? [], appState.tonightSort))
 
   const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
   const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
