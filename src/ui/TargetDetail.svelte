@@ -51,6 +51,7 @@
       case 'short-gaps': return 'Hidden: only clear for gaps under 30 minutes'
       case 'too-small': return `Hidden: too small — fills ${Math.round((v.fill ?? 0) * 100)}% of the frame`
       case 'too-faint': return `Hidden: too faint — ${(v.contrastMag ?? 0).toFixed(1)} mag fainter than the sky`
+      case 'moonlit': return "Hidden: washed out by the Moon whenever it's above your horizon"
     }
   }
 </script>

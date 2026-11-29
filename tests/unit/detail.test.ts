@@ -78,8 +78,10 @@ describe('explainTarget', () => {
       expect(vis.usable.some((u) => u === 1)).toBe(true)
     })
     it('too-faint carries the contrast', () => {
-      const first = plan.hidden['too-faint'][0]
-      const v = explainTarget(input, first)
+      // Moonlight per step: on this 96% Moon night the first too-faint targets are washed out only by
+      // the Moon (cause 'moonlit', covered in moonlight.test.ts); take the first faint even without it.
+      const verdicts = plan.hidden['too-faint'].slice(0, 40).map((t) => explainTarget(input, t))
+      const v = verdicts.find((x) => x.kind === 'hidden' && x.cause === 'too-faint')!
       expect(v).toMatchObject({ kind: 'hidden', reason: 'too-faint', cause: 'too-faint' })
       if (v.kind === 'hidden') expect(Number.isFinite(v.contrastMag)).toBe(true)
     })

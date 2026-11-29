@@ -5,6 +5,7 @@ import {
 } from '../astro/positions'
 import { frameClears } from '../horizon/profile'
 import { fovArcmin } from '../gear/fit'
+import { stepContrast, type SkyEnv } from './faintness'
 
 const STEP_MS = 5 * 60000
 const MIN_RUN_MS = 30 * 60000
@@ -66,21 +67,46 @@ export function buildContext(
   return { ctx: { site, gear, settings, dark, times, lst, sun, moon }, darkSunAltUsed, noAstroDark }
 }
 
-export function visibility(t: Target, ctx: NightContext): {
+const D2R = Math.PI / 180
+
+/** Great-circle separation in degrees between two RA/Dec positions (degrees). */
+export function sepDeg(ra1: number, dec1: number, ra2: number, dec2: number): number {
+  const c = Math.sin(dec1 * D2R) * Math.sin(dec2 * D2R) +
+    Math.cos(dec1 * D2R) * Math.cos(dec2 * D2R) * Math.cos((ra1 - ra2) * D2R)
+  return Math.acos(c > 1 ? 1 : c < -1 ? -1 : c) / D2R
+}
+
+/**
+ * Per-step usability for one target. A step is usable when it is within the altitude limits and
+ * the frame clears the horizon, and — when `sky` is given and the surface brightness is known —
+ * its moonlit contrast (stepContrast) is within Settings.faintLimitMag. Without `sky` the Moon is
+ * ignored (today's behaviour).
+ * - `contrast`: per-step contrast, NaN where the step is not horizon-usable or brightness is unknown.
+ * - `moonlit`: 1 where the horizon is clear but the step fails the faint limit.
+ * - `horizonHasWindow`: whether the horizon test alone gives a run of at least 30 minutes.
+ */
+export function visibility(t: Target, ctx: NightContext, sky?: SkyEnv): {
   windows: TimeWindow[]; totalHours: number; best: TimeWindow | null; peakAlt: number
-  alts: Float32Array; usable: Uint8Array
+  alts: Float32Array; usable: Uint8Array; contrast: Float32Array; moonlit: Uint8Array; horizonHasWindow: boolean
 } {
-  const { site, gear, settings, dark, times, lst } = ctx
+  const { site, gear, settings, dark, times, lst, moon } = ctx
   const n = times.length
   const alts = new Float32Array(n)
   const usable = new Uint8Array(n)
+  const contrast = new Float32Array(n).fill(NaN)
+  const moonlit = new Uint8Array(n)
   const halfDiag = fovArcmin(gear).halfDiagDeg
   const p = precessToDate(t.ra, t.dec, (dark.start + dark.end) / 2)
+  const moonTest = sky !== undefined && t.surfBr !== null
 
   const windows: TimeWindow[] = []
   let peakAlt = 0
   let runStart = -1
   let runPeak = 0
+  let horizonRun = -1
+  let horizonHasWindow = false
+  const runLongEnough = (startIdx: number, lastIdx: number) =>
+    Math.min(times[lastIdx] + STEP_MS, dark.end) - times[startIdx] >= MIN_RUN_MS
   const close = (lastIdx: number) => {
     const start = times[runStart]
     const end = Math.min(times[lastIdx] + STEP_MS, dark.end)
@@ -93,8 +119,21 @@ export function visibility(t: Target, ctx: NightContext): {
   for (let i = 0; i < n; i++) {
     const r = altAz(p.ra, p.dec, site.lat, lst[i])
     alts[i] = r.alt
-    const ok = r.alt >= gear.minAltDeg && r.alt <= gear.maxAltDeg &&
+    const clear = r.alt >= gear.minAltDeg && r.alt <= gear.maxAltDeg &&
       frameClears(site.horizon, site.treesBare, r.alt, r.az, halfDiag, settings.clearanceDeg)
+    let ok = clear
+    if (clear) {
+      if (horizonRun < 0) horizonRun = i
+      if (moonTest) {
+        const m = moon[i]
+        const c = stepContrast(t, r.alt, { alt: m.alt, illum: m.illum, sepDeg: sepDeg(p.ra, p.dec, m.ra, m.dec) }, sky)!
+        contrast[i] = c
+        if (c > sky.settings.faintLimitMag) { ok = false; moonlit[i] = 1 }
+      }
+    } else if (horizonRun >= 0) {
+      if (runLongEnough(horizonRun, i - 1)) horizonHasWindow = true
+      horizonRun = -1
+    }
     if (ok) {
       usable[i] = 1
       if (runStart < 0) { runStart = i; runPeak = r.alt } else if (r.alt > runPeak) runPeak = r.alt
@@ -103,6 +142,7 @@ export function visibility(t: Target, ctx: NightContext): {
     }
   }
   if (runStart >= 0) close(n - 1)
+  if (horizonRun >= 0 && runLongEnough(horizonRun, n - 1)) horizonHasWindow = true
 
   let total = 0
   let best: TimeWindow | null = null
@@ -110,7 +150,9 @@ export function visibility(t: Target, ctx: NightContext): {
     total += w.end - w.start
     if (!best || w.end - w.start > best.end - best.start) best = w
   }
-  return { windows, totalHours: total / 3600000, best, peakAlt, alts, usable }
+  return {
+    windows, totalHours: total / 3600000, best, peakAlt, alts, usable, contrast, moonlit, horizonHasWindow,
+  }
 }
 
 export function neverRises(t: Target, lat: number, minAlt: number): boolean {
