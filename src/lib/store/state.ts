@@ -15,6 +15,8 @@ export interface AppState {
   dismissed: string[];
   /** The Settings switch: fetch and show an Open-Meteo cloud forecast. */
   cloudForecast: boolean;
+  /** Tonight list order: best score first, or by when each target's best window starts. */
+  tonightSort: 'score' | 'time';
 }
 
 export const STORAGE_KEY = 'asp:v1';
@@ -33,6 +35,7 @@ export function defaultState(): AppState {
     customTargets: [],
     dismissed: [],
     cloudForecast: true,
+    tonightSort: 'score',
   };
 }
 
@@ -185,6 +188,7 @@ function parseState(raw: unknown): AppState {
     customTargets: raw.customTargets as Target[],
     dismissed,
     cloudForecast: raw.cloudForecast !== false,
+    tonightSort: raw.tonightSort === 'time' ? 'time' : 'score',
   };
 }
 

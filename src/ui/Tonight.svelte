@@ -16,6 +16,13 @@
 
   const PAGE = 50
 
+  // Score order is the plan's own; time order is a sorted copy (the Sky dome reads the plan itself).
+  const ordered = $derived.by(() => {
+    const entries = night.plan?.entries ?? []
+    if (appState.tonightSort !== 'time') return entries
+    return [...entries].sort((a, b) => a.best.start - b.best.start || b.score - a.score)
+  })
+
   const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
   const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
 
@@ -87,7 +94,7 @@
       night: night.plan.darkWindow, now: Date.now(), timezone: site.timezone,
     })
     // "As of" only when at least one shown row carries a figure.
-    if (f && line?.startsWith('Cloud forecast as of') && !night.plan.entries.slice(0, shown).some((e) => windowCloud(f, e.best) !== null)) {
+    if (f && line?.startsWith('Cloud forecast as of') && !ordered.slice(0, shown).some((e) => windowCloud(f, e.best) !== null)) {
       return 'Cloud forecast not available for this date'
     }
     return line
@@ -167,8 +174,13 @@
       {#if night.plan.entries.length === 0}
         <p class="status">No targets are usable this night.</p>
       {:else}
+        <div class="sort seg" role="group" aria-label="Sort order">
+          <span class="sort-label">Sort:</span>
+          <button type="button" aria-pressed={appState.tonightSort === 'score'} onclick={() => (appState.tonightSort = 'score')}>score</button>
+          <button type="button" aria-pressed={appState.tonightSort === 'time'} onclick={() => (appState.tonightSort = 'time')}>time</button>
+        </div>
         <ol class="entries">
-          {#each night.plan.entries.slice(0, shown) as e, i (e.target.id)}
+          {#each ordered.slice(0, shown) as e, i (e.target.id)}
             <TargetRow entry={e} rank={i + 1} timezone={site.timezone} date={night.date}
               cloud={weather.forecast ? windowCloud(weather.forecast, e.best) : null} />
           {/each}
@@ -196,6 +208,10 @@
   h2.page { font-size: 18px; margin: 0 0 8px; }
   .summary { color: var(--text); margin: 12px 0 4px; }
   .cloud-status { color: var(--text-dim); font-size: 13px; margin: 0 0 4px; }
+  .sort { display: flex; align-items: center; gap: 4px; margin: 8px 0 4px; color: var(--text-dim); font-size: 13px; }
+  .sort-label { margin-right: 4px; }
+  .sort button { background: transparent; color: var(--text-dim); border: 1px solid var(--border); border-radius: 6px; padding: 0 14px; min-height: 36px; font: inherit; cursor: pointer; }
+  .sort button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent-text); }
   .status { color: var(--text-dim); }
   .entries { list-style: none; margin: 0 0 12px; padding: 0; }
 </style>
