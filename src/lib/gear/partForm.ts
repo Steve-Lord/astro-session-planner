@@ -85,6 +85,7 @@ export function validateTelescope(input: Record<string, string>): Result<OwnTele
     if (!name && f.blank) continue;
     if (!name) return fail('Each reducer needs a name');
     if (f.blank || f.n === null) return fail(rangeText('Reducer factor', REDUCER_FACTOR));
+    if (reducers.some((x) => x.name.toLowerCase() === name.toLowerCase())) return fail('Reducer names must be different');
     reducers.push({ name, factor: f.n });
   }
   if (reducers.length > MAX_REDUCERS) return fail(`At most ${MAX_REDUCERS} reducers`);

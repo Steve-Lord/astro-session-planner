@@ -156,7 +156,7 @@
           <label>Reducer
             <select aria-label="Reducer" value={reducerValue} onchange={(e) => pickReducer(e.currentTarget.value)}>
               <option value="none" selected={reducerValue === 'none'}>none</option>
-              {#each telescope?.reducers ?? [] as r, i (r.name)}
+              {#each telescope?.reducers ?? [] as r, i (i)}
                 <option value={'r' + i} selected={reducerValue === 'r' + i}>{r.name}</option>
               {/each}
               <option value="custom" selected={reducerValue === 'custom'}>{customOptionLabel}</option>

@@ -77,6 +77,10 @@ describe('validateTelescope', () => {
     expect(validateTelescope(scope({ reducerName0: '', reducerFactor0: '0.8' })).ok).toBe(false);
     expect(validateTelescope(scope({ reducerName0: 'a', reducerFactor0: '' })).ok).toBe(false);
   });
+  it('rejects duplicate reducer names, ignoring case and spaces', () => {
+    const r = validateTelescope(scope({ reducerName0: '0.8× reducer', reducerFactor0: '0.8', reducerName1: ' 0.8× REDUCER ', reducerFactor1: '0.7' }));
+    expect(r).toEqual({ ok: false, error: 'Reducer names must be different' });
+  });
   it('allows at most 4 reducers', () => {
     const four = { reducerName0: 'a', reducerFactor0: '0.8', reducerName1: 'b', reducerFactor1: '0.7', reducerName2: 'c', reducerFactor2: '0.6', reducerName3: 'd', reducerFactor3: '0.5' };
     expect(validateTelescope(scope(four)).ok).toBe(true);
