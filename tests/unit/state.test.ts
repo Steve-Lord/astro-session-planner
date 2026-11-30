@@ -337,6 +337,14 @@ describe('rigs and parts', () => {
     const j = JSON.stringify({ ...defaultState(), cameras: [{ ...cam, pixelUm: 0 }] });
     expect(() => importState(j)).toThrow('cameras[0].pixelUm must be a positive number');
   });
+  it('a rig at 0° minimum altitude round-trips', () => {
+    const s = { ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({ minAltDeg: 0 })] };
+    expect(importState(exportState(s))).toEqual(s);
+  });
+  it('rejects a rig minimum altitude above 60°', () => {
+    const j = JSON.stringify({ ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({ minAltDeg: 61 })] });
+    expect(() => importState(j)).toThrow('rigs[1].minAltDeg must be between 0 and 60');
+  });
   it('dangling part falls back to the Seestar', () => {
     const bad = camRig({ parts: { kind: 'camera', cameraId: 'cam1', telescopeId: 'gone', factor: 1 } });
     const j = JSON.stringify({ ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, bad], selectedGearId: 'rig1' });

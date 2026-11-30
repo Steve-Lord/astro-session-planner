@@ -151,6 +151,8 @@ function checkGear(g: Record<string, unknown>, path: string): void {
 const MIN_FACTOR = 0.3;
 const MAX_FACTOR = 1.5;
 const COLOURS = ['colour', 'mono'];
+const MIN_RIG_ALT = 0;
+const MAX_RIG_ALT = 60;
 
 function checkFactor(v: unknown, path: string): void {
   if (!finite(v) || v < MIN_FACTOR || v > MAX_FACTOR) throw new Error(`${path} must be between ${MIN_FACTOR} and ${MAX_FACTOR}`);
@@ -207,7 +209,9 @@ function checkRig(r: Record<string, unknown>, path: string): void {
     throw new Error(`${pp}.kind must be one of smart, camera`);
   }
   if (r.mount !== 'altaz' && r.mount !== 'eq') throw new Error(`${path}.mount must be one of altaz, eq`);
-  checkPositive(r, ['minAltDeg'], path);
+  if (!finite(r.minAltDeg) || r.minAltDeg < MIN_RIG_ALT || r.minAltDeg > MAX_RIG_ALT) {
+    throw new Error(`${path}.minAltDeg must be between ${MIN_RIG_ALT} and ${MAX_RIG_ALT}`);
+  }
   if (!Array.isArray(r.filterIds) || !r.filterIds.every((f) => typeof f === 'string')) {
     throw new Error(`${path}.filterIds must be a list of strings`);
   }
