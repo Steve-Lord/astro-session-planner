@@ -9,7 +9,7 @@
   import { appState } from '../lib/store/state.svelte'
   import { weather } from '../lib/store/weather.svelte'
   import { HOUR_MS, cloudStatus } from '../lib/weather/cloud'
-  import { fitText, factorRows, hoursText, moonNote, peakText, windowText } from './format'
+  import { fitText, imageScaleText, factorRows, hoursText, moonNote, peakText, windowText } from './format'
   import { baselineSqm } from '../lib/sky/brightness'
   import AltitudeChart from './AltitudeChart.svelte'
   import CloudBand from './CloudBand.svelte'
@@ -98,7 +98,7 @@
     </div>
     <div class="side">
       {#if preview && fit}
-        <FramePreview {preview} fitText={fitText(fit)} {target} />
+        <FramePreview {preview} fitText={fitText(fit)} scaleText={imageScaleText(input.gear)} {target} />
       {/if}
     {#if verdict.kind === 'entry'}
       <dl class="factors">

@@ -1,4 +1,4 @@
-import type { Fit, Gear, Target } from '../types';
+import type { Fit, Gear, SmartScopeSpec, Target } from '../types';
 
 export const SEESTAR_S50_PRO: Gear = {
   id: 'seestar-s50-pro',
@@ -14,6 +14,24 @@ export const SEESTAR_S50_PRO: Gear = {
     { id: 'none', name: 'No filter', kind: 'none' },
     { id: 'dual-band', name: 'Dual-band (Hα/OIII)', kind: 'dual-band' },
   ],
+  builtIn: true,
+};
+
+export const SEESTAR_S50_PRO_SPEC: SmartScopeSpec = {
+  id: 'seestar-s50-pro',
+  maker: 'ZWO',
+  model: 'Seestar S50 Pro',
+  focalLengthMm: 260,
+  sensorWmm: 11.14,
+  sensorHmm: 6.26,
+  pixelUm: 2.9,
+  colour: 'colour',
+  filters: [
+    { id: 'none', name: 'No filter', kind: 'none' },
+    { id: 'dual-band', name: 'Dual-band (Hα/OIII)', kind: 'dual-band' },
+  ],
+  source: 'https://www.seestar.com/',
+  checked: '2026-11-29',
   builtIn: true,
 };
 

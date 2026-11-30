@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import { appState } from '../lib/store/state.svelte'
   import { night } from '../lib/store/night.svelte'
+  import { gearState } from '../lib/store/gear.svelte'
   import { DATE_RE } from '../lib/store/nightDate'
   import { domeEntries, domeFrames, initialIndex } from '../lib/sky/dome'
   import { formatLocal } from '../lib/astro/time'
@@ -14,7 +15,7 @@
   import { M_LEFT, PLOT_W, VB_W, hourTicks, spanBand, xOf } from './chartAxis'
 
   const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
-  const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
+  const gear: Gear = $derived(gearState.selected)
 
   // Only a plan for the selected night and site; otherwise no targets rather than the previous night's.
   const entries = $derived(domeEntries(night.plan, night.planning, night.date, site?.id ?? ''))

@@ -4,8 +4,8 @@
   import { previewGeometry, type FramePreview } from '../lib/gear/preview'
   import { loadSkyImage, releaseSkyImage, skyImageRequest } from '../lib/sky/skyImage'
 
-  let { preview, fitText, target }: {
-    preview: FramePreview; fitText: string; target: Pick<Target, 'ra' | 'dec' | 'id'>
+  let { preview, fitText, scaleText, target }: {
+    preview: FramePreview; fitText: string; scaleText: string; target: Pick<Target, 'ra' | 'dec' | 'id'>
   } = $props()
 
   const geom = $derived(previewGeometry(preview))
@@ -68,9 +68,10 @@
   const field = $derived(`field ${Math.round(preview.frameW)}′×${Math.round(preview.frameH)}′`)
   const caption = $derived(
     sky === 'shown'
-      ? `${fitText} · ${field} · DSS2 colour survey, north up`
+      ? `${fitText} · ${field} · DSS2 colour survey, north up · ${scaleText}`
       : `${preview.ellipse === null ? 'size unknown' : fitText} · ${field}` +
-          (preview.posAngle === null ? ' · orientation unknown' : ` · PA ${preview.posAngle}°, not drawn`),
+          (preview.posAngle === null ? ' · orientation unknown' : ` · PA ${preview.posAngle}°, not drawn`) +
+          ` · ${scaleText}`,
   )
 </script>
 

@@ -1,61 +1,86 @@
 <script lang="ts">
   import { appState } from '../lib/store/state.svelte'
-  import { fovArcmin, withMount } from '../lib/gear/fit'
-  import type { Gear } from '../lib/types'
+  import { ensureFilter } from '../lib/store/gear.svelte'
+  import type { CameraSpec, Rig, TelescopeSpec } from '../lib/types'
+  import RigCard from './RigCard.svelte'
+  import AddRig from './AddRig.svelte'
+  import PartForm from './PartForm.svelte'
+  import OwnParts from './OwnParts.svelte'
+  import { allParts } from '../lib/gear/parts'
+  import { availableFilters } from '../lib/gear/rig'
+  import type { OwnCamera, OwnTelescope } from '../lib/gear/partForm'
 
-  const MOUNTS: { id: Gear['mount']; label: string }[] = [
-    { id: 'altaz', label: 'Alt-az' },
-    { id: 'eq', label: 'Equatorial' },
-  ]
+  // The part form being shown: a new part (no id) or an edit of an own part.
+  let form = $state<{ kind: 'camera' | 'telescope'; id?: string } | null>(null)
+  const editing = $derived(form?.id === undefined ? undefined
+    : form.kind === 'camera' ? appState.cameras.find((c) => c.id === form!.id) : appState.telescopes.find((t) => t.id === form!.id))
 
-  function setMount(i: number, m: Gear['mount']): void {
-    if (appState.gear[i].mount !== m) appState.gear[i] = withMount(appState.gear[i], m)
+  function saveCamera(v: OwnCamera): void {
+    const i = appState.cameras.findIndex((c) => c.id === form?.id)
+    // A rewrite drops optional fields the form left blank, so build the whole part.
+    if (i >= 0) appState.cameras[i] = { ...v, id: appState.cameras[i].id, source: appState.cameras[i].source, checked: appState.cameras[i].checked, builtIn: false }
+    else appState.cameras.push({ ...v, id: `cam-${crypto.randomUUID()}`, source: '', checked: '', builtIn: false })
+    // A colour change changes the filter menu; keep each rig on a filter it still has.
+    const parts = allParts(appState)
+    for (const r of appState.rigs) {
+      if (r.parts.kind !== 'camera' || r.parts.cameraId !== (i >= 0 ? appState.cameras[i].id : '')) continue
+      const menu = availableFilters(r, parts).map((f) => f.id)
+      if (!r.filterIds.some((id) => menu.includes(id)) && menu.length > 0) r.filterIds = [menu[0]]
+    }
+    ensureFilter()
+    form = null
   }
 
-  const deg = (arcmin: number) => (arcmin / 60).toFixed(2)
+  function saveTelescope(v: OwnTelescope): void {
+    const i = appState.telescopes.findIndex((t) => t.id === form?.id)
+    if (i >= 0) appState.telescopes[i] = { ...v, id: appState.telescopes[i].id, source: appState.telescopes[i].source, checked: appState.telescopes[i].checked, builtIn: false }
+    else appState.telescopes.push({ ...v, id: `scope-${crypto.randomUUID()}`, source: '', checked: '', builtIn: false })
+    ensureFilter()
+    form = null
+  }
+
+  let adding = $state(false)
+
+  function created(rig: Rig): void {
+    appState.rigs.push(rig)
+    appState.selectedGearId = rig.id
+    ensureFilter()
+    adding = false
+  }
 </script>
 
 <main>
   <h2 class="page">Gear</h2>
-  {#each appState.gear as g, i (g.id)}
-    {@const fov = fovArcmin(g)}
-    <section class="card" aria-label={g.name}>
-      <h3>{g.name}</h3>
-      <dl>
-        <dt>Field of view</dt>
-        <dd>{Math.round(fov.long)}′ × {Math.round(fov.short)}′ ({deg(fov.long)}° × {deg(fov.short)}°)</dd>
-        <dt>Focal length</dt><dd>{g.focalLengthMm} mm</dd>
-        <dt>Sensor</dt><dd>{g.sensorWmm} × {g.sensorHmm} mm, {g.pixelUm} µm pixels</dd>
-        <dt>Mount</dt>
-        <dd>
-          <div class="seg" role="group" aria-label="Mount">
-            {#each MOUNTS as m (m.id)}
-              <button type="button" aria-pressed={g.mount === m.id} onclick={() => setMount(i, m.id)}>{m.label}</button>
-            {/each}
-          </div>
-        </dd>
-        <dt>Altitude limits</dt><dd>{g.minAltDeg}°–{g.maxAltDeg}°</dd>
-        <dt>Filters</dt><dd>{g.filters.map((f) => f.name).join(', ')}</dd>
-      </dl>
-      {#if g.mount === 'altaz'}
-        <p class="note">Alt-az: tracking fails above 80° and the field rotates during long sessions.</p>
-      {/if}
-    </section>
+  {#each appState.rigs as r (r.id)}
+    <RigCard rigId={r.id} />
   {/each}
-  <p class="note">Gear is read-only in this version, apart from the mount.</p>
+  {#if adding}
+    <AddRig oncreate={created} oncancel={() => (adding = false)} />
+  {:else}
+    <button type="button" class="add" onclick={() => (adding = true)}>+ Add rig</button>
+  {/if}
+
+  {#if form}
+    {#key form.id ?? form.kind}
+      {#if form.kind === 'camera'}
+        <PartForm kind="camera" part={editing as CameraSpec | undefined} onsave={saveCamera} oncancel={() => (form = null)} />
+      {:else}
+        <PartForm kind="telescope" part={editing as TelescopeSpec | undefined} onsave={saveTelescope} oncancel={() => (form = null)} />
+      {/if}
+    {/key}
+  {:else}
+    <div class="adds">
+      <button type="button" onclick={() => (form = { kind: 'camera' })}>+ Add camera</button>
+      <button type="button" onclick={() => (form = { kind: 'telescope' })}>+ Add telescope</button>
+    </div>
+  {/if}
+  <OwnParts onedit={(kind, id) => (form = { kind, id })} />
 </main>
 
 <style>
   main { max-width: var(--page-max); margin: 0 auto; padding: 12px 16px 48px; }
   h2.page { font-size: 18px; margin: 0 0 8px; }
-  h3 { margin: 0 0 8px; font-size: 16px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 8px 0; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
-  dt { color: var(--text-dim); }
-  dd { margin: 0; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  .seg button { background: transparent; color: var(--text-dim); border: 0; padding: 4px 14px; min-height: 40px; font: inherit; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--border); }
-  .seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent-text); }
-  .note { color: var(--text-dim); font-size: 13px; }
+  .add { min-height: 40px; margin-top: 8px; }
+  .adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .adds button { min-height: 40px; }
 </style>

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { defaultState, loadState, saveState, exportState, importState } from '../../src/lib/store/state';
+import { defaultState, loadState, saveState, exportState, importState, resolveAll } from '../../src/lib/store/state';
 import { withMount } from '../../src/lib/gear/fit';
-import { SEESTAR_S50_PRO } from '../../src/lib/gear/fit';
+import { SEESTAR_S50_PRO, SEESTAR_S50_PRO_SPEC } from '../../src/lib/gear/fit';
+import { SEESTAR_RIG } from '../../src/lib/gear/rig';
 import { DEFAULT_SETTINGS } from '../../src/lib/sky/brightness';
-import type { Site } from '../../src/lib/types';
+import type { CameraSpec, Rig, Site, TelescopeSpec } from '../../src/lib/types';
 
 class MemStorage implements Storage {
   private m = new Map<string, string>();
@@ -15,6 +16,13 @@ class MemStorage implements Storage {
   setItem(k: string, v: string) { this.m.set(k, v); }
 }
 
+/** A backup in the old shape: a `gear` list and no rigs or parts. */
+function oldState(): Record<string, unknown> {
+  const s: Record<string, unknown> = { ...defaultState(), gear: [structuredClone(SEESTAR_S50_PRO)] };
+  for (const k of ['rigs', 'cameras', 'telescopes', 'smartScopes']) delete s[k];
+  return s;
+}
+
 const site: Site = { id: 's1', name: 'Home', lat: 51.5, lon: -0.1, elevation: 10, timezone: 'Europe/London',
   sky: { bortle: 6 }, horizon: null, treesBare: false, isDefault: true };
 
@@ -23,7 +31,8 @@ describe('defaultState', () => {
     const s = defaultState();
     expect(s.version).toBe(1);
     expect(s.sites).toEqual([]);
-    expect(s.gear).toEqual([SEESTAR_S50_PRO]);
+    expect(s.rigs).toEqual([SEESTAR_RIG]);
+    expect(resolveAll(s)).toEqual([SEESTAR_S50_PRO]);
     expect(s.selectedGearId).toBe(SEESTAR_S50_PRO.id);
     expect(s.selectedFilterId).toBe('dual-band');
     expect(s.settings).toEqual(DEFAULT_SETTINGS);
@@ -47,12 +56,12 @@ describe('load/save', () => {
   it('keeps an equatorial mount through save and load', () => {
     const st = new MemStorage();
     const d = defaultState();
-    const s = { ...d, gear: [withMount(d.gear[0], 'eq'), ...d.gear.slice(1)] };
+    const s = { ...d, rigs: [{ ...d.rigs[0], mount: 'eq' as const }, ...d.rigs.slice(1)] };
     saveState(st, s);
     const r = loadState(st);
     expect(r.error).toBeNull();
-    expect(r.state.gear[0].mount).toBe('eq');
-    expect(r.state.gear[0].maxAltDeg).toBe(90);
+    expect(resolveAll(r.state)[0].mount).toBe('eq');
+    expect(resolveAll(r.state)[0].maxAltDeg).toBe(90);
   });
   it('garbage gives defaults, error, and a corrupt backup', () => {
     const st = new MemStorage();
@@ -88,9 +97,10 @@ describe('importState', () => {
     expect(() => importState(j)).toThrow('sites[0].lat must be a number');
   });
   it('re-adds built-in Seestar when gear is missing', () => {
-    const j = JSON.stringify({ ...defaultState(), gear: [] });
-    const s = importState(j);
-    expect(s.gear.map((g) => g.id)).toContain(SEESTAR_S50_PRO.id);
+    const s = importState(JSON.stringify({ ...defaultState(), rigs: [] }));
+    expect(resolveAll(s).map((g) => g.id)).toContain(SEESTAR_S50_PRO.id);
+    const old = importState(JSON.stringify({ ...oldState(), gear: [] }));
+    expect(resolveAll(old).map((g) => g.id)).toContain(SEESTAR_S50_PRO.id);
   });
   it('fills missing settings from defaults', () => {
     const j = JSON.stringify({ ...defaultState(), settings: { faintLimitMag: 6 } });
@@ -141,7 +151,7 @@ describe('hardening', () => {
   });
   it('filter falls back to first filter when gear lacks dual-band', () => {
     const g = { ...SEESTAR_S50_PRO, id: 'g2', filters: [{ id: 'f1', name: 'F', kind: 'none' as const }] };
-    const j = JSON.stringify({ ...defaultState(), gear: [SEESTAR_S50_PRO, g], selectedGearId: 'g2', selectedFilterId: 'zz' });
+    const j = JSON.stringify({ ...oldState(), gear: [SEESTAR_S50_PRO, g], selectedGearId: 'g2', selectedFilterId: 'zz' });
     expect(importState(j).selectedFilterId).toBe('f1');
   });
   it('corrupt load leaves asp:v1 untouched', () => {
@@ -235,15 +245,16 @@ describe('element-level validation (D1)', () => {
     expect(() => imp({ sites: [{ ...site, timezone: 'Mars/Olympus' }] })).toThrow('sites[0].timezone');
   });
   const gear = SEESTAR_S50_PRO;
+  const impOld = (patch: Record<string, unknown>) => importState(JSON.stringify({ ...oldState(), ...patch }));
   it.each(['focalLengthMm', 'sensorWmm', 'sensorHmm', 'pixelUm', 'minAltDeg', 'maxAltDeg'])(
     'rejects non-positive or non-finite gear.%s', (k) => {
-      expect(() => imp({ gear: [{ ...gear, [k]: 0 }] })).toThrow(`gear[0].${k}`);
-      expect(() => imp({ gear: [{ ...gear, [k]: 'x' }] })).toThrow(`gear[0].${k}`);
+      expect(() => impOld({ gear: [{ ...gear, [k]: 0 }] })).toThrow(`gear[0].${k}`);
+      expect(() => impOld({ gear: [{ ...gear, [k]: 'x' }] })).toThrow(`gear[0].${k}`);
     });
   it('rejects malformed filters naming the field', () => {
-    expect(() => imp({ gear: [{ ...gear, filters: [{ id: 'f', name: 'F', kind: 'uv' }] }] })).toThrow('gear[0].filters[0].kind');
-    expect(() => imp({ gear: [{ ...gear, filters: [{ id: 1, name: 'F', kind: 'none' }] }] })).toThrow('gear[0].filters[0].id');
-    expect(() => imp({ gear: [{ ...gear, filters: [null] }] })).toThrow('gear[0].filters[0]');
+    expect(() => impOld({ gear: [{ ...gear, filters: [{ id: 'f', name: 'F', kind: 'uv' }] }] })).toThrow('gear[0].filters[0].kind');
+    expect(() => impOld({ gear: [{ ...gear, filters: [{ id: 1, name: 'F', kind: 'none' }] }] })).toThrow('gear[0].filters[0].id');
+    expect(() => impOld({ gear: [{ ...gear, filters: [null] }] })).toThrow('gear[0].filters[0]');
   });
 });
 
@@ -283,5 +294,114 @@ describe('Tonight sort', () => {
     const st = new MemStorage();
     saveState(st, { ...defaultState(), tonightSort: 'time' });
     expect(loadState(st).state.tonightSort).toBe('time');
+  });
+});
+
+describe('rigs and parts', () => {
+  const cam: CameraSpec = {
+    id: 'cam1', maker: 'ZWO', model: 'ASI2600MC-Air', colour: 'colour', pixelUm: 3.76, pixelsW: 6248, pixelsH: 4176,
+    source: '', checked: '', builtIn: false,
+  };
+  const tel: TelescopeSpec = {
+    id: 'tel1', maker: 'WO', model: 'Ultra-Cat 76', apertureMm: 76, focalLengthMm: 342,
+    reducers: [], source: '', checked: '', builtIn: false,
+  };
+  const camRig = (over: Partial<Rig> = {}, factor = 1): Rig => ({
+    id: 'rig1', name: 'Cam on Scope', parts: { kind: 'camera', cameraId: 'cam1', telescopeId: 'tel1', factor },
+    mount: 'eq', minAltDeg: 15, filterIds: ['none'], builtIn: false, ...over,
+  });
+
+  it('old saved Seestar on eq migrates', () => {
+    const s = importState(JSON.stringify({ ...oldState(), gear: [withMount(SEESTAR_S50_PRO, 'eq')], selectedFilterId: 'none' }));
+    expect(resolveAll(s)[0]).toEqual(withMount(SEESTAR_S50_PRO, 'eq'));
+    expect(s.selectedFilterId).toBe('none');
+  });
+  it('old extra gear entry becomes an own smart rig', () => {
+    const g2 = { ...SEESTAR_S50_PRO, id: 'g2', name: 'Mine', focalLengthMm: 400 };
+    const s = importState(JSON.stringify({ ...oldState(), gear: [SEESTAR_S50_PRO, g2] }));
+    expect(resolveAll(s).map((g) => g.id)).toEqual(['seestar-s50-pro', 'g2']);
+    expect(resolveAll(s)[1].focalLengthMm).toBe(400);
+    expect(s.smartScopes.map((p) => p.id)).toEqual(['g2-part']);
+  });
+  it('export writes rigs and no gear', () => {
+    const out = JSON.parse(exportState(defaultState()));
+    expect(out).toHaveProperty('rigs');
+    expect(out).not.toHaveProperty('gear');
+    expect(importState(exportState(defaultState()))).toEqual(defaultState());
+  });
+  it('rejects a bad factor', () => {
+    const j = JSON.stringify({ ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({}, 2)] });
+    expect(() => importState(j)).toThrow('rigs[1].parts.factor');
+  });
+  it('rejects a malformed own part naming the field', () => {
+    const j = JSON.stringify({ ...defaultState(), cameras: [{ ...cam, pixelUm: 0 }] });
+    expect(() => importState(j)).toThrow('cameras[0].pixelUm must be a positive number');
+  });
+  it('a rig at 0° minimum altitude round-trips', () => {
+    const s = { ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({ minAltDeg: 0 })] };
+    expect(importState(exportState(s))).toEqual(s);
+  });
+  it('rejects a rig minimum altitude above 60°', () => {
+    const j = JSON.stringify({ ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({ minAltDeg: 61 })] });
+    expect(() => importState(j)).toThrow('rigs[1].minAltDeg must be between 0 and 60');
+  });
+  it('dangling part falls back to the Seestar', () => {
+    const bad = camRig({ parts: { kind: 'camera', cameraId: 'cam1', telescopeId: 'gone', factor: 1 } });
+    const j = JSON.stringify({ ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, bad], selectedGearId: 'rig1' });
+    const s = importState(j);
+    expect(s.selectedGearId).toBe('seestar-s50-pro');
+    expect(resolveAll(s).map((g) => g.id)).not.toContain('rig1');
+  });
+  it('mono rig with a colour filter saved falls back', () => {
+    const mono = { ...cam, colour: 'mono' as const };
+    const r = camRig({ filterIds: ['lrgb', 'narrowband'] });
+    const j = JSON.stringify({ ...defaultState(), cameras: [mono], telescopes: [tel], rigs: [SEESTAR_RIG, r],
+      selectedGearId: 'rig1', selectedFilterId: 'dual-band' });
+    expect(importState(j).selectedFilterId).toBe('lrgb');
+  });
+  it('a camera rig keeps its own parts through save and load', () => {
+    const st = new MemStorage();
+    const s = { ...defaultState(), cameras: [cam], telescopes: [tel], rigs: [SEESTAR_RIG, camRig({}, 0.8)], selectedGearId: 'rig1',
+      selectedFilterId: 'none' };
+    saveState(st, s);
+    const r = loadState(st);
+    expect(r.error).toBeNull();
+    expect(r.state).toEqual(s);
+    expect(resolveAll(r.state)[1].focalLengthMm).toBeCloseTo(342 * 0.8);
+  });
+});
+
+describe('review fixes: clamp, duplicate ids', () => {
+  const imp = (o: Record<string, unknown>) => importState(JSON.stringify(o));
+  const cam = (id: string) => ({ id, maker: 'M', model: 'C', colour: 'colour', pixelUm: 3.76, pixelsW: 6248, pixelsH: 4176, source: '', checked: '', builtIn: false });
+  const tel = (id: string) => ({ id, maker: 'M', model: 'T', apertureMm: 76, focalLengthMm: 342, reducers: [], source: '', checked: '', builtIn: false });
+  const smart = (id: string) => ({ ...structuredClone(SEESTAR_S50_PRO_SPEC), id, builtIn: false });
+  const rig = (id: string) => ({ ...structuredClone(SEESTAR_RIG), id, builtIn: false });
+
+  it('clamps old gear minAltDeg above 60 and survives a round trip', () => {
+    const extra = { ...structuredClone(SEESTAR_S50_PRO), id: 'extra', name: 'Extra', minAltDeg: 70 };
+    const old = { ...oldState(), gear: [{ ...structuredClone(SEESTAR_S50_PRO), minAltDeg: 65 }, extra] };
+    const s = imp(old);
+    expect(s.rigs.map((r) => r.minAltDeg)).toEqual([60, 60]);
+    expect(() => importState(exportState(s))).not.toThrow();
+  });
+  it('rejects duplicate rig ids', () => {
+    expect(() => imp({ ...defaultState(), rigs: [rig('a'), rig('a')] })).toThrow('duplicate rig id: a');
+  });
+  it('rejects duplicate own part ids within and across lists', () => {
+    expect(() => imp({ ...defaultState(), cameras: [cam('x'), cam('x')] })).toThrow('duplicate part id: x');
+    expect(() => imp({ ...defaultState(), cameras: [cam('x')], telescopes: [tel('x')] })).toThrow('duplicate part id: x');
+    expect(() => imp({ ...defaultState(), smartScopes: [smart('y'), smart('y')] })).toThrow('duplicate part id: y');
+  });
+  it('rejects an own part id equal to a built-in part id', () => {
+    expect(() => imp({ ...defaultState(), smartScopes: [smart(SEESTAR_S50_PRO_SPEC.id)] })).toThrow(`duplicate part id: ${SEESTAR_S50_PRO_SPEC.id}`);
+  });
+  it('rejects old gear with duplicate ids', () => {
+    const g = { ...structuredClone(SEESTAR_S50_PRO), id: 'dup', name: 'D' };
+    expect(() => imp({ ...oldState(), gear: [g, structuredClone(g)] })).toThrow('duplicate gear id: dup');
+  });
+  it('rejects a migrated part id that collides', () => {
+    const g = { ...structuredClone(SEESTAR_S50_PRO), id: 'g1', name: 'G' };
+    expect(() => imp({ ...oldState(), gear: [g], smartScopes: [smart('g1-part')] })).toThrow('duplicate part id: g1-part');
   });
 });

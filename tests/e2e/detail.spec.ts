@@ -96,7 +96,7 @@ test.describe('Target detail', () => {
     // NGC 7000 is a 1×2 mosaic on the Seestar (fit.test.ts), not 2×2 as the brief guessed.
     await expect(frame.locator('rect.panel')).toHaveCount(2)
     await expect(frame.locator('ellipse.object')).toHaveCount(1)
-    await expect(frame.locator('.caption')).toHaveText(/^MOSAIC 1×2 · field \d+′×\d+′ · orientation unknown$/)
+    await expect(frame.locator('.caption')).toHaveText(/^MOSAIC 1×2 · field \d+′×\d+′ · orientation unknown · \d\.\d\d″\/px \(\w[\w ]*\)$/)
     await expect(frame.locator('text.panel-no')).toHaveText(['1', '2'])
     const g = await frame.evaluate((el) => {
       const n = (e: Element, a: string) => Number(e.getAttribute(a))
@@ -163,10 +163,15 @@ test.describe('Target detail', () => {
     await expect(page.getByLabel('Site').filter({ visible: true })).toBeVisible()
   })
 
+  test('caption shows image scale', async ({ page }) => {
+    await openNgc7000(page)
+    await expect(page.locator('.frame-preview .caption')).toContainText('2.30″/px (well sampled)')
+  })
+
   test('M31 caption states the catalogued PA', async ({ page }) => {
     await seedStorage(page)
     await page.goto('/#target=NGC0224&date=2026-11-22')
-    await expect(page.locator('.frame-preview .caption')).toHaveText(/PA 35°, not drawn$/, { timeout: 60_000 })
+    await expect(page.locator('.frame-preview .caption')).toHaveText(/PA 35°, not drawn · \d\.\d\d″\/px \(\w[\w ]*\)$/, { timeout: 60_000 })
   })
 
   test('opening a detail and going back does not pin the date', async ({ page }) => {

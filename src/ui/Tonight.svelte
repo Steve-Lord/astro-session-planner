@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte'
   import { appState, loadError, ui } from '../lib/store/state.svelte'
   import { night } from '../lib/store/night.svelte'
+  import { gearState } from '../lib/store/gear.svelte'
   import { weather } from '../lib/store/weather.svelte'
   import { cloudStatus, windowCloud } from '../lib/weather/cloud'
   import { currentPlatform, needsInstallHint } from '../lib/platform'
@@ -22,7 +23,7 @@
   const ordered = $derived(sortEntries(night.plan?.entries ?? [], appState.tonightSort))
 
   const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
-  const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
+  const gear: Gear = $derived(gearState.selected)
 
   let shown = $state(PAGE)
   let loadErrorOpen = $state(loadError !== null)

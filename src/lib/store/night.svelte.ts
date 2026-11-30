@@ -5,6 +5,7 @@ import { planNightAsync } from '../plan/planAsync';
 import { tonight } from '../astro/time';
 import type { Gear, NightPlan, Site, Target } from '../types';
 import { appState } from './state.svelte';
+import { gearState } from './gear.svelte';
 import { DATE_RE, initialDate } from './nightDate';
 
 class Night {
@@ -32,7 +33,6 @@ export function pickDate(d: string): void {
 }
 
 const currentSite = (): Site | undefined => appState.sites.find((s) => s.id === appState.selectedSiteId);
-const currentGear = (): Gear | undefined => appState.gear.find((g) => g.id === appState.selectedGearId);
 
 let reqId = 0;
 
@@ -64,12 +64,13 @@ export function startNight(): () => void {
       return () => document.removeEventListener('visibilitychange', onVisible);
     });
 
+    // Reading the resolved gear makes its numbers a dependency, so an edit to a rig or an own part replans.
     $effect(() => {
       const site = currentSite();
-      const gear = currentGear();
+      const gear = gearState.selected;
       const catalog = night.catalog;
       const date = night.date;
-      if (!site || !gear || !catalog || !DATE_RE.test(date)) return;
+      if (!site || !catalog || !DATE_RE.test(date)) return;
       const input = {
         site: $state.snapshot(site) as Site,
         gear: $state.snapshot(gear) as Gear,
