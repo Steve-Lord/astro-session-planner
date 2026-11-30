@@ -2,7 +2,7 @@
   import { appState } from '../lib/store/state.svelte'
   import { ensureFilter, findGear } from '../lib/store/gear.svelte'
   import { allParts } from '../lib/gear/parts'
-  import { SEESTAR_RIG, availableFilters, factorLabel, imageScaleArcsec, partName, samplingHint } from '../lib/gear/rig'
+  import { SEESTAR_RIG, availableFilters, factorLabel, imageScaleArcsec, partName, samplingHint, sensorMm } from '../lib/gear/rig'
   import { fovArcmin } from '../lib/gear/fit'
   import type { Gear, Rig } from '../lib/types'
   import PartPicker from './PartPicker.svelte'
@@ -30,6 +30,30 @@
     const fov = fovArcmin(gear)
     const scale = imageScaleArcsec(gear)
     return `${Math.round(fov.long)}′ × ${Math.round(fov.short)}′ (${deg(fov.long)}° × ${deg(fov.short)}°) · ${scale.toFixed(2)}″/px (${samplingHint(scale)}) · ${gear.minAltDeg}°–${gear.maxAltDeg}°`
+  })
+
+  const camera = $derived(rig && rig.parts.kind === 'camera' ? parts.cameras.find((c) => c.id === (rig.parts as { cameraId: string }).cameraId) : undefined)
+  // Read-only specs for each built-in part in the rig.
+  const specParts = $derived.by(() => {
+    const out: { title: string; rows: [string, string][]; source: string; checked: string }[] = []
+    if (smart?.builtIn) {
+      out.push({ title: partName(smart), source: smart.source, checked: smart.checked, rows: [
+        ['Focal length', `${smart.focalLengthMm} mm`], ['Sensor', `${smart.sensorWmm} × ${smart.sensorHmm} mm`],
+        ['Pixel size', `${smart.pixelUm} µm`], ['Colour', smart.colour] ] })
+    }
+    if (camera?.builtIn) {
+      const size = sensorMm(camera)
+      const rows: [string, string][] = [['Pixel size', `${camera.pixelUm} µm`], ['Colour', camera.colour]]
+      if (camera.pixelsW != null && camera.pixelsH != null) rows.push(['Resolution', `${camera.pixelsW} × ${camera.pixelsH}`])
+      if (size) rows.push(['Sensor', `${Number(size.w.toFixed(2))} × ${Number(size.h.toFixed(2))} mm`])
+      out.push({ title: partName(camera), source: camera.source, checked: camera.checked, rows })
+    }
+    if (telescope?.builtIn) {
+      const rows: [string, string][] = [['Aperture', `${telescope.apertureMm} mm`], ['Focal length', `${telescope.focalLengthMm} mm`]]
+      for (const r of telescope.reducers) rows.push([r.name, `${r.factor}×`])
+      out.push({ title: partName(telescope), source: telescope.source, checked: telescope.checked, rows })
+    }
+    return out
   })
 
   /** After any change that might drop the selected rig's filter. */
@@ -176,6 +200,19 @@
         <p class="note">Alt-az: tracking fails above 80° and the field rotates during long sessions.</p>
       {/if}
 
+      {#if specParts.length > 0}
+        <details class="specs">
+          <summary>Specs</summary>
+          {#each specParts as sp (sp.title)}
+            <h4>{sp.title}</h4>
+            <dl>
+              {#each sp.rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
+            </dl>
+            <p class="note"><a href={sp.source} target="_blank" rel="noopener noreferrer">Source</a> · checked {sp.checked}</p>
+          {/each}
+        </details>
+      {/if}
+
       {#if !rig.builtIn}
         <label class="name">Name
           <input type="text" value={rig.name} onchange={(e) => { rename(e.currentTarget.value); e.currentTarget.value = rig.name }} />
@@ -206,4 +243,10 @@
   .seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent-text); }
   .note { color: var(--text-dim); font-size: 13px; margin: 0; }
   .danger { justify-self: start; min-height: 40px; }
+  summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--text-dim); font-size: 13px; }
+  .specs h4 { margin: 6px 0 2px; font-size: 14px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; }
+  dt { color: var(--text-dim); }
+  dd { margin: 0; }
+  .specs a { color: var(--accent-text); }
 </style>

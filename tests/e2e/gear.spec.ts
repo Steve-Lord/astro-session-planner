@@ -151,3 +151,65 @@ test.describe('Gear rigs', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 })
+
+/** Adds an own camera from the Gear tab. */
+async function addOwnCamera(page: Page, pixelUm: string) {
+  await page.getByRole('button', { name: '+ Add camera' }).click()
+  const form = page.getByRole('region', { name: 'Camera details' })
+  await form.getByLabel('Maker').fill('Acme')
+  await form.getByLabel('Model').fill('Test Cam')
+  await form.getByLabel('Pixel size (µm)').fill(pixelUm)
+  await form.getByLabel('Pixels wide').fill('6000')
+  await form.getByLabel('Pixels high').fill('4000')
+  await form.getByRole('button', { name: 'Save' }).click()
+}
+
+async function addTestCamRig(page: Page) {
+  await page.getByRole('button', { name: '+ Add rig' }).click()
+  const form = page.getByRole('region', { name: 'New rig' })
+  await form.getByRole('radio', { name: 'Camera and telescope' }).check()
+  await form.getByRole('combobox', { name: 'Camera' }).selectOption({ label: 'Acme Test Cam' })
+  await form.getByRole('combobox', { name: 'Telescope' }).selectOption({ label: 'William Optics Ultra-Cat 76' })
+  await form.getByRole('button', { name: 'Create rig' }).click()
+  return page.getByRole('region', { name: 'Test Cam on Ultra-Cat 76' })
+}
+
+const scaleOf = async (card: ReturnType<Page['getByRole']>) =>
+  Number(/([\d.]+)″\/px/.exec(await card.innerText())![1])
+
+test.describe('Gear own parts', () => {
+  test('own camera edit updates the rig', async ({ page }) => {
+    await seedOnce(page)
+    await page.goto('/#gear')
+    await addOwnCamera(page, '3.76')
+    const card = await addTestCamRig(page)
+    const before = await scaleOf(card)
+    const list = page.getByRole('region', { name: 'Your cameras and telescopes' })
+    await list.getByRole('listitem', { name: 'Acme Test Cam' }).getByRole('button', { name: 'Edit' }).click()
+    const form = page.getByRole('region', { name: 'Camera details' })
+    await expect(form.getByLabel('Model')).toHaveValue('Test Cam')
+    await form.getByLabel('Pixel size (µm)').fill('2')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(async () => scaleOf(card)).toBeCloseTo(before * (2 / 3.76), 1)
+    expect(Math.abs((await scaleOf(card)) - before * (2 / 3.76))).toBeLessThan(0.02)
+  })
+
+  test('delete refused while used', async ({ page }) => {
+    await seedOnce(page)
+    await page.goto('/#gear')
+    await addOwnCamera(page, '3.76')
+    await addTestCamRig(page)
+    const item = page.getByRole('region', { name: 'Your cameras and telescopes' }).getByRole('listitem', { name: 'Acme Test Cam' })
+    await item.getByRole('button', { name: 'Delete' }).click()
+    await expect(item).toContainText('Used by Test Cam on Ultra-Cat 76')
+    await expect(item).toHaveCount(1)
+  })
+
+  test('built-in parts show read-only specs with the source link', async ({ page }) => {
+    await seedOnce(page)
+    await page.goto('/#gear')
+    const card = await addUltraCatRig(page)
+    await card.getByText('Specs').click()
+    await expect(card.getByRole('link', { name: /Source/ }).first()).toHaveAttribute('href', /^https:/)
+  })
+})
