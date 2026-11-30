@@ -2,9 +2,10 @@
   import { appState } from '../lib/store/state.svelte'
   import { ensureFilter, findGear } from '../lib/store/gear.svelte'
   import { allParts } from '../lib/gear/parts'
-  import { SEESTAR_RIG, availableFilters, factorLabel, imageScaleArcsec, partName, samplingHint, sensorMm } from '../lib/gear/rig'
+  import { SEESTAR_RIG, availableFilters, factorLabel, partName, sensorMm } from '../lib/gear/rig'
   import { fovArcmin } from '../lib/gear/fit'
   import type { Gear, Rig } from '../lib/types'
+  import { imageScaleText } from './format'
   import PartPicker from './PartPicker.svelte'
 
   let { rigId }: { rigId: string } = $props()
@@ -28,8 +29,7 @@
   const summary = $derived.by(() => {
     if (!gear) return ''
     const fov = fovArcmin(gear)
-    const scale = imageScaleArcsec(gear)
-    return `${Math.round(fov.long)}′ × ${Math.round(fov.short)}′ (${deg(fov.long)}° × ${deg(fov.short)}°) · ${scale.toFixed(2)}″/px (${samplingHint(scale)}) · ${gear.minAltDeg}°–${gear.maxAltDeg}°`
+    return `${Math.round(fov.long)}′ × ${Math.round(fov.short)}′ (${deg(fov.long)}° × ${deg(fov.short)}°) · ${imageScaleText(gear)} · ${gear.minAltDeg}°–${gear.maxAltDeg}°`
   })
 
   const camera = $derived(rig && rig.parts.kind === 'camera' ? parts.cameras.find((c) => c.id === (rig.parts as { cameraId: string }).cameraId) : undefined)

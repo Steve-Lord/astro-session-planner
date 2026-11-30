@@ -1,6 +1,14 @@
 import type { PlanEntry, TimeWindow } from '../lib/types'
 import type { NightSeries } from '../lib/plan/series'
 import { formatLocal } from '../lib/astro/time'
+import type { Gear } from '../lib/types'
+import { imageScaleArcsec, samplingHint } from '../lib/gear/rig'
+
+/** Image scale with its sampling hint, e.g. `2.30″/px (well sampled)`. */
+export function imageScaleText(gear: Gear): string {
+  const scale = imageScaleArcsec(gear)
+  return `${scale.toFixed(2)}″/px (${samplingHint(scale)})`
+}
 
 export function fitText(fit: PlanEntry['fit']): string {
   if (fit.label === 'good' || fit.label === 'tight') return `fills ${Math.round((fit.fill ?? 0) * 100)}%`

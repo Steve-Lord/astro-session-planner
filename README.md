@@ -10,13 +10,19 @@ A sky image sends only the target's position and the image size to the [CDS hips
 
 ## Tonight
 
-Tap a target on Tonight (or in a hidden list) to open its detail. The altitude chart runs from sunset to sunrise, with twilight shading and hour ticks in the site's time zone. It draws your horizon at the target's azimuth, the "needed height" the frame must clear, the minimum altitude, the mount limit (alt-az only), the Moon, and the usable stretch the planner counted. Tap or drag the chart to read the time, altitude, azimuth, horizon height and Moon distance. Below the chart, a strip shows the Moon's distance from the target, shaded where moonlight hurts, and a frame preview shows the Seestar field, any mosaic panels and the object to scale.
+Tap a target on Tonight (or in a hidden list) to open its detail. The altitude chart runs from sunset to sunrise, with twilight shading and hour ticks in the site's time zone. It draws your horizon at the target's azimuth, the "needed height" the frame must clear, the minimum altitude, the mount limit (alt-az only), the Moon, and the usable stretch the planner counted. Tap or drag the chart to read the time, altitude, azimuth, horizon height and Moon distance. Below the chart, a strip shows the Moon's distance from the target, shaded where moonlight hurts, and a frame preview shows your rig's field, any mosaic panels and the object to scale, with the image scale in its caption.
 
 The Sky tab shows the same night as a map of your sky: your roofline round the edge, tonight's top targets, the Moon and bright stars. Drag the time slider to see where things will be; tap a target for its details.
 
 ## Gear
 
-Set Mount to Equatorial when the Seestar is polar-aligned on a wedge; targets passing overhead then count all the way up. Alt-az (the default) stops at 80°, where alt-az tracking fails.
+Gear is a set of rigs. A rig is either a camera and a telescope, with an optional reducer or flattener factor, or an all-in-one smart telescope such as the Seestar. Starter lists of cameras, telescopes and smart telescopes ship with the app, each with its source. You can add your own cameras and telescopes, edit them and delete them; a part that a rig still uses cannot be deleted.
+
+Smart telescopes default to alt-az and every other rig to equatorial. Set Mount to match your setup. An equatorial rig counts targets from 15° up to 90°, so targets passing overhead count all the way. Alt-az stops at 80°, where alt-az tracking fails.
+
+Each rig card shows the field of view and the image scale in arcseconds per pixel, with a sampling hint. Well sampled means 0.8–2.5″/px, which suits typical garden seeing; below that is oversampled and above it undersampled. The target detail shows the same scale beside the frame preview. The scale is a guide only and does not change the score.
+
+Your own parts and rigs are included in backups.
 
 ## Horizon sweep (phone)
 
