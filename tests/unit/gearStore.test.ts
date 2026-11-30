@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { appState } from '../../src/lib/store/state.svelte';
-import { findGear, gearState } from '../../src/lib/store/gear.svelte';
+import { ensureFilter, findGear, gearState } from '../../src/lib/store/gear.svelte';
 import type { CameraSpec, TelescopeSpec } from '../../src/lib/types';
 
 const cam: CameraSpec = {
@@ -30,5 +30,21 @@ describe('gearState', () => {
     flushSync();
     expect(gearState.selected.pixelUm).toBe(2.0);
     expect(findGear('rig1')?.pixelUm).toBe(2.0);
+  });
+
+  it('falls back to dual-band, as parseState does, when the filter is lost', () => {
+    appState.cameras.length = 0; appState.telescopes.length = 0; appState.rigs.length = 1;
+    appState.cameras.push(structuredClone(cam));
+    appState.telescopes.push(structuredClone(tel));
+    appState.rigs.push({
+      id: 'mono', name: 'Mono', parts: { kind: 'camera', cameraId: 'cam1', telescopeId: 'tel1', factor: 1 },
+      mount: 'eq', minAltDeg: 15, filterIds: ['lrgb', 'none'], builtIn: false,
+    });
+    appState.selectedGearId = 'mono';
+    appState.selectedFilterId = 'lrgb';
+    flushSync();
+    appState.selectedGearId = 'seestar-s50-pro';
+    ensureFilter();
+    expect(appState.selectedFilterId).toBe('dual-band');
   });
 });

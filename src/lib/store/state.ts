@@ -3,7 +3,7 @@ import type {
 } from '../types';
 import { SEESTAR_S50_PRO, SEESTAR_S50_PRO_SPEC } from '../gear/fit';
 import { SEESTAR_RIG, resolveRig, sensorMm } from '../gear/rig';
-import { allParts } from '../gear/parts';
+import { BUILTIN_CAMERAS, BUILTIN_SMART, BUILTIN_TELESCOPES, allParts } from '../gear/parts';
 import { DEFAULT_SETTINGS } from '../sky/brightness';
 
 export interface AppState {
@@ -31,6 +31,11 @@ export interface AppState {
 export const STORAGE_KEY = 'asp:v1';
 export const CORRUPT_KEY = 'asp:v1:corrupt';
 const DEFAULT_FILTER_ID = 'dual-band';
+
+/** The filter to fall back to when the selected one isn't offered: dual-band if offered, else the first. */
+export function fallbackFilterId(filterIds: string[]): string {
+  return filterIds.includes(DEFAULT_FILTER_ID) ? DEFAULT_FILTER_ID : (filterIds[0] ?? DEFAULT_FILTER_ID);
+}
 
 export function defaultState(): AppState {
   return {
@@ -229,6 +234,19 @@ function checkList(raw: Record<string, unknown>, key: string, check: (o: Record<
   return list;
 }
 
+function clampAlt(v: number): number {
+  return Math.min(MAX_RIG_ALT, Math.max(MIN_RIG_ALT, v));
+}
+
+/** Throws `duplicate <what> id: <id>` for the first repeated id. */
+function checkUniqueIds(ids: string[], what: string): void {
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) throw new Error(`duplicate ${what} id: ${id}`);
+    seen.add(id);
+  }
+}
+
 /** Converts a validated old `gear` list into rigs, plus own smart parts for any entry other than the Seestar. */
 function migrateGear(gear: Gear[]): { rigs: Rig[]; smartScopes: SmartScopeSpec[] } {
   const rigs: Rig[] = [];
@@ -239,7 +257,7 @@ function migrateGear(gear: Gear[]): { rigs: Rig[]; smartScopes: SmartScopeSpec[]
     const ids = g.filters.map((f) => f.id);
     if (g.id === SEESTAR_RIG.id) {
       const kept = ids.filter((id) => seestarMenu.includes(id));
-      rigs.push({ ...structuredClone(SEESTAR_RIG), mount, minAltDeg: g.minAltDeg, filterIds: kept.length ? kept : ['none', 'dual-band'] });
+      rigs.push({ ...structuredClone(SEESTAR_RIG), mount, minAltDeg: clampAlt(g.minAltDeg), filterIds: kept.length ? kept : ['none', 'dual-band'] });
       continue;
     }
     const smartId = `${g.id}-part`;
@@ -247,7 +265,7 @@ function migrateGear(gear: Gear[]): { rigs: Rig[]; smartScopes: SmartScopeSpec[]
       id: smartId, maker: '', model: g.name, focalLengthMm: g.focalLengthMm, sensorWmm: g.sensorWmm, sensorHmm: g.sensorHmm,
       pixelUm: g.pixelUm, colour: 'colour', filters: g.filters, source: '', checked: '', builtIn: false,
     });
-    rigs.push({ id: g.id, name: g.name, parts: { kind: 'smart', smartId }, mount, minAltDeg: g.minAltDeg, filterIds: ids, builtIn: false });
+    rigs.push({ id: g.id, name: g.name, parts: { kind: 'smart', smartId }, mount, minAltDeg: clampAlt(g.minAltDeg), filterIds: ids, builtIn: false });
   }
   return { rigs, smartScopes };
 }
@@ -300,10 +318,15 @@ function parseState(raw: unknown): AppState {
     rigs = checkList(raw, 'rigs', checkRig) as Rig[];
   } else {
     const gear = checkList(raw, 'gear', checkGear) as Gear[];
+    checkUniqueIds(gear.map((g) => g.id), 'gear');
     const migrated = migrateGear(gear);
     rigs = migrated.rigs;
     smartScopes.push(...migrated.smartScopes);
   }
+  checkUniqueIds(rigs.map((r) => r.id), 'rig');
+  const builtInIds = [...BUILTIN_CAMERAS, ...BUILTIN_TELESCOPES, ...BUILTIN_SMART].map((p) => p.id);
+  const ownIds = [...cameras, ...telescopes, ...smartScopes].map((p) => p.id);
+  checkUniqueIds([...ownIds, ...builtInIds.filter((id) => ownIds.includes(id))], 'part');
   (raw.customTargets as unknown[]).forEach((t, i) => {
     if (!isObj(t)) throw new Error(`customTargets[${i}] must be an object`);
     checkTarget(t, `customTargets[${i}]`);
@@ -319,9 +342,7 @@ function parseState(raw: unknown): AppState {
   const selFilter =
     typeof raw.selectedFilterId === 'string' && filterIds.includes(raw.selectedFilterId)
       ? raw.selectedFilterId
-      : filterIds.includes(DEFAULT_FILTER_ID)
-        ? DEFAULT_FILTER_ID
-        : (filterIds[0] ?? DEFAULT_FILTER_ID);
+      : fallbackFilterId(filterIds);
   // M4: an unresolved selection falls back to the default site, else the first.
   const typedSites = sites as Site[];
   const selectedSiteId =

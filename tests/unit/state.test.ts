@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { defaultState, loadState, saveState, exportState, importState, resolveAll } from '../../src/lib/store/state';
 import { withMount } from '../../src/lib/gear/fit';
-import { SEESTAR_S50_PRO } from '../../src/lib/gear/fit';
+import { SEESTAR_S50_PRO, SEESTAR_S50_PRO_SPEC } from '../../src/lib/gear/fit';
 import { SEESTAR_RIG } from '../../src/lib/gear/rig';
 import { DEFAULT_SETTINGS } from '../../src/lib/sky/brightness';
 import type { CameraSpec, Rig, Site, TelescopeSpec } from '../../src/lib/types';
@@ -368,5 +368,40 @@ describe('rigs and parts', () => {
     expect(r.error).toBeNull();
     expect(r.state).toEqual(s);
     expect(resolveAll(r.state)[1].focalLengthMm).toBeCloseTo(342 * 0.8);
+  });
+});
+
+describe('review fixes: clamp, duplicate ids', () => {
+  const imp = (o: Record<string, unknown>) => importState(JSON.stringify(o));
+  const cam = (id: string) => ({ id, maker: 'M', model: 'C', colour: 'colour', pixelUm: 3.76, pixelsW: 6248, pixelsH: 4176, source: '', checked: '', builtIn: false });
+  const tel = (id: string) => ({ id, maker: 'M', model: 'T', apertureMm: 76, focalLengthMm: 342, reducers: [], source: '', checked: '', builtIn: false });
+  const smart = (id: string) => ({ ...structuredClone(SEESTAR_S50_PRO_SPEC), id, builtIn: false });
+  const rig = (id: string) => ({ ...structuredClone(SEESTAR_RIG), id, builtIn: false });
+
+  it('clamps old gear minAltDeg above 60 and survives a round trip', () => {
+    const extra = { ...structuredClone(SEESTAR_S50_PRO), id: 'extra', name: 'Extra', minAltDeg: 70 };
+    const old = { ...oldState(), gear: [{ ...structuredClone(SEESTAR_S50_PRO), minAltDeg: 65 }, extra] };
+    const s = imp(old);
+    expect(s.rigs.map((r) => r.minAltDeg)).toEqual([60, 60]);
+    expect(() => importState(exportState(s))).not.toThrow();
+  });
+  it('rejects duplicate rig ids', () => {
+    expect(() => imp({ ...defaultState(), rigs: [rig('a'), rig('a')] })).toThrow('duplicate rig id: a');
+  });
+  it('rejects duplicate own part ids within and across lists', () => {
+    expect(() => imp({ ...defaultState(), cameras: [cam('x'), cam('x')] })).toThrow('duplicate part id: x');
+    expect(() => imp({ ...defaultState(), cameras: [cam('x')], telescopes: [tel('x')] })).toThrow('duplicate part id: x');
+    expect(() => imp({ ...defaultState(), smartScopes: [smart('y'), smart('y')] })).toThrow('duplicate part id: y');
+  });
+  it('rejects an own part id equal to a built-in part id', () => {
+    expect(() => imp({ ...defaultState(), smartScopes: [smart(SEESTAR_S50_PRO_SPEC.id)] })).toThrow(`duplicate part id: ${SEESTAR_S50_PRO_SPEC.id}`);
+  });
+  it('rejects old gear with duplicate ids', () => {
+    const g = { ...structuredClone(SEESTAR_S50_PRO), id: 'dup', name: 'D' };
+    expect(() => imp({ ...oldState(), gear: [g, structuredClone(g)] })).toThrow('duplicate gear id: dup');
+  });
+  it('rejects a migrated part id that collides', () => {
+    const g = { ...structuredClone(SEESTAR_S50_PRO), id: 'g1', name: 'G' };
+    expect(() => imp({ ...oldState(), gear: [g], smartScopes: [smart('g1-part')] })).toThrow('duplicate part id: g1-part');
   });
 });

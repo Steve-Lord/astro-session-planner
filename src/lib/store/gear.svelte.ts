@@ -3,7 +3,7 @@
 // own part reaches every screen.
 import type { Gear } from '../types';
 import { appState } from './state.svelte';
-import { resolveAll, selectedGear } from './state';
+import { fallbackFilterId, resolveAll, selectedGear } from './state';
 import { SEESTAR_RIG } from '../gear/rig';
 
 class GearStore {
@@ -21,10 +21,10 @@ export function findGear(id: string): Gear | undefined {
 
 /**
  * Keeps the selection usable: a selected rig that no longer resolves (or was deleted) falls back
- * to the Seestar, and a filter the selected rig doesn't have falls back to its first filter.
+ * to the Seestar, and a filter the selected rig doesn't have falls back to dual-band, else its first filter.
  */
 export function ensureFilter(): void {
   if (!findGear(appState.selectedGearId)) appState.selectedGearId = SEESTAR_RIG.id;
   const g = findGear(appState.selectedGearId);
-  if (g && !g.filters.some((f) => f.id === appState.selectedFilterId)) appState.selectedFilterId = g.filters[0]?.id ?? '';
+  if (g && !g.filters.some((f) => f.id === appState.selectedFilterId)) appState.selectedFilterId = fallbackFilterId(g.filters.map((f) => f.id));
 }
