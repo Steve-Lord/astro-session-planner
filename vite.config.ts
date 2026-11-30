@@ -8,7 +8,8 @@ import { skyImageCaching } from './src/lib/sky/skyImageCache.ts'
 export default defineConfig({
   base: './',
   plugins: [
-    svelte(),
+    // Unit tests compile rune modules as client code (see `resolve` below).
+    svelte({ dynamicCompileOptions: () => (process.env.VITEST ? { generate: 'client' } : undefined) }),
     VitePWA({
       registerType: 'autoUpdate',
       // globPatterns already precache every public asset (catalog, icons, favicon); listing them again
@@ -34,6 +35,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Unit tests load Svelte's client runtime, so rune stores are reactive there as in the app.
+  ...(process.env.VITEST ? { resolve: { conditions: ['browser'] }, ssr: { resolve: { conditions: ['browser'] } } } : {}),
   test: {
     include: ['tests/unit/**/*.test.ts'],
   },

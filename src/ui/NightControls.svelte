@@ -1,14 +1,15 @@
 <script lang="ts">
   import { appState } from '../lib/store/state.svelte'
+  import { findGear, gearState } from '../lib/store/gear.svelte'
   import { night, pickDate } from '../lib/store/night.svelte'
   import { DATE_RE, shiftDate } from '../lib/store/nightDate'
   import { tonight } from '../lib/astro/time'
   import type { Gear, Site } from '../lib/types'
 
-  const gear: Gear | undefined = $derived(appState.gear.find((g) => g.id === appState.selectedGearId))
+  const gear: Gear = $derived(gearState.selected)
 
   function onGear(): void {
-    const g = appState.gear.find((x) => x.id === appState.selectedGearId)
+    const g = findGear(appState.selectedGearId)
     if (g && !g.filters.some((f) => f.id === appState.selectedFilterId)) appState.selectedFilterId = g.filters[0]?.id ?? ''
   }
 
@@ -46,12 +47,12 @@
   </label>
   <label>Gear
     <select bind:value={appState.selectedGearId} onchange={onGear}>
-      {#each appState.gear as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+      {#each gearState.list as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
     </select>
   </label>
   <label>Filter
     <select bind:value={appState.selectedFilterId}>
-      {#each gear?.filters ?? [] as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
+      {#each gear.filters as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
     </select>
   </label>
   <div class="datebar">

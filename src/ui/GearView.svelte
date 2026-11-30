@@ -1,6 +1,7 @@
 <script lang="ts">
   import { appState } from '../lib/store/state.svelte'
-  import { fovArcmin, withMount } from '../lib/gear/fit'
+  import { gearState } from '../lib/store/gear.svelte'
+  import { fovArcmin } from '../lib/gear/fit'
   import type { Gear } from '../lib/types'
 
   const MOUNTS: { id: Gear['mount']; label: string }[] = [
@@ -8,8 +9,9 @@
     { id: 'eq', label: 'Equatorial' },
   ]
 
-  function setMount(i: number, m: Gear['mount']): void {
-    if (appState.gear[i].mount !== m) appState.gear[i] = withMount(appState.gear[i], m)
+  function setMount(rigId: string, m: Gear['mount']): void {
+    const rig = appState.rigs.find((r) => r.id === rigId)
+    if (rig && rig.mount !== m) rig.mount = m
   }
 
   const deg = (arcmin: number) => (arcmin / 60).toFixed(2)
@@ -17,7 +19,7 @@
 
 <main>
   <h2 class="page">Gear</h2>
-  {#each appState.gear as g, i (g.id)}
+  {#each gearState.list as g (g.id)}
     {@const fov = fovArcmin(g)}
     <section class="card" aria-label={g.name}>
       <h3>{g.name}</h3>
@@ -30,7 +32,7 @@
         <dd>
           <div class="seg" role="group" aria-label="Mount">
             {#each MOUNTS as m (m.id)}
-              <button type="button" aria-pressed={g.mount === m.id} onclick={() => setMount(i, m.id)}>{m.label}</button>
+              <button type="button" aria-pressed={g.mount === m.id} onclick={() => setMount(g.id, m.id)}>{m.label}</button>
             {/each}
           </div>
         </dd>
