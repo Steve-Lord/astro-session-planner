@@ -14,7 +14,7 @@
   let telescopeId = $state(allParts(appState).telescopes[0].id)
 
   function create(): void {
-    const id = crypto.randomUUID()
+    const id = `rig-${crypto.randomUUID()}`
     if (kind === 'smart') {
       const s = parts.smartScopes.find((x) => x.id === smartId)
       if (!s) return

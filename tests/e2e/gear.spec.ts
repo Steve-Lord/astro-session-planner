@@ -90,6 +90,8 @@ test.describe('Gear rigs', () => {
     const card = await addUltraCatRig(page)
     await expect(card).toContainText('″/px')
     await expect(card).toContainText('15°–90°')
+    const ids = await page.evaluate(() => (JSON.parse(localStorage.getItem('asp:v1')!).rigs as { id: string }[]).map((r) => r.id))
+    expect(ids.filter((id) => id !== 'seestar-s50-pro')).toEqual([expect.stringMatching(/^rig-[0-9a-f-]{36}$/)])
 
     await page.getByRole('link', { name: 'Tonight' }).click()
     await expect(page.getByRole('combobox', { name: 'Gear' })).toHaveValue(/.+/)
