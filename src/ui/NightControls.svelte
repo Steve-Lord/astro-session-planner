@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appState } from '../lib/store/state.svelte'
-  import { findGear, gearState } from '../lib/store/gear.svelte'
+  import { ensureFilter, gearState } from '../lib/store/gear.svelte'
   import { night, pickDate } from '../lib/store/night.svelte'
   import { DATE_RE, shiftDate } from '../lib/store/nightDate'
   import { tonight } from '../lib/astro/time'
@@ -8,10 +8,8 @@
 
   const gear: Gear = $derived(gearState.selected)
 
-  function onGear(): void {
-    const g = findGear(appState.selectedGearId)
-    if (g && !g.filters.some((f) => f.id === appState.selectedFilterId)) appState.selectedFilterId = g.filters[0]?.id ?? ''
-  }
+  // Also covers a selected rig that stops resolving while this is showing.
+  $effect(() => { ensureFilter() })
 
   const site: Site | undefined = $derived(appState.sites.find((s) => s.id === appState.selectedSiteId))
   // Worked out on each render, so it is right after midnight or a day away from the app.
@@ -46,7 +44,7 @@
     </select>
   </label>
   <label>Gear
-    <select bind:value={appState.selectedGearId} onchange={onGear}>
+    <select bind:value={appState.selectedGearId} onchange={ensureFilter}>
       {#each gearState.list as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
     </select>
   </label>
