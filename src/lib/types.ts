@@ -31,3 +31,18 @@ export type TargetVerdict =
 export interface NightPlan { siteId: string; date: string; darkWindow: TimeWindow | null; darkSunAltUsed: -18 | -12;
   noAstroDark: boolean; moon: { illumination: number; rise: number | null; set: number | null };
   entries: PlanEntry[]; hidden: Record<HiddenReason, Target[]>; }
+
+export type SensorColour = 'colour' | 'mono';
+export interface PartSource { source: string; checked: string }
+export interface CameraSpec extends PartSource { id: string; maker: string; model: string; colour: SensorColour;
+  pixelUm: number; pixelsW?: number; pixelsH?: number; sensorWmm?: number; sensorHmm?: number; builtIn: boolean }
+export interface Reducer { name: string; factor: number }
+export interface TelescopeSpec extends PartSource { id: string; maker: string; model: string; apertureMm: number;
+  focalLengthMm: number; reducers: Reducer[]; builtIn: boolean }
+export interface SmartScopeSpec extends PartSource { id: string; maker: string; model: string; focalLengthMm: number;
+  sensorWmm: number; sensorHmm: number; pixelUm: number; colour: SensorColour; filters: Filter[]; builtIn: boolean }
+export type RigParts = { kind: 'smart'; smartId: string }
+  | { kind: 'camera'; cameraId: string; telescopeId: string; factor: number };
+export interface Rig { id: string; name: string; parts: RigParts; mount: 'altaz' | 'eq'; minAltDeg: number;
+  filterIds: string[]; builtIn: boolean }
+export interface PartLists { cameras: CameraSpec[]; telescopes: TelescopeSpec[]; smartScopes: SmartScopeSpec[] }
